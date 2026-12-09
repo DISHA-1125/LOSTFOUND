@@ -1,0 +1,10 @@
+{
+  "name": "Silent Ping",
+  "short_name": "Silent Ping",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#223A5E",
+  "theme_color": "#355982",
+  "description": "Privacy-first dynamic QR lost-and-found mobile app.",
+  "orientation": "portrait-primary"
+}

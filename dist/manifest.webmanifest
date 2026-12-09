@@ -1,0 +1,17 @@
+{
+  "name": "Silent Ping",
+  "short_name": "Silent Ping",
+  "description": "Mobile privacy-first dynamic QR lost-and-found app. Report a found item in under 15 seconds.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#223A5E",
+  "theme_color": "#355982",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
