@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
@@ -11,6 +12,7 @@ import '../theme/app_palette.dart';
 import '../widgets/recovery_qr.dart';
 import '../widgets/live_location.dart';
 import '../widgets/language_button.dart';
+import '../widgets/handoff_chat.dart';
 
 class FinderPingScreen extends StatefulWidget {
   const FinderPingScreen({
@@ -216,6 +218,27 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     }
   }
 
+  Future<void> _openPickupSms(HandoffCode handoff) async {
+    if (handoff.expiresAt case final expiry?) {
+      if (!expiry.isAfter(DateTime.now())) return;
+    }
+    final message =
+        'Silent Ping · ${widget.l10n.tr('handoff_code')} ${handoff.otp}';
+    final sms = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
+    try {
+      if (await launchUrl(sms,
+          mode: LaunchMode.externalApplication,
+          webOnlyWindowName: '_self')) return;
+    } on PlatformException {
+      // The finder can copy the code on devices without an SMS handler.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.l10n.tr('sms_unavailable'))),
+      );
+    }
+  }
+
   void _showError(LiveActionError error) {
     if (mounted)
       ScaffoldMessenger.of(context)
@@ -326,6 +349,32 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           if (handoff.expiresAt case final expiry?)
                             Text(
                                 'Expires at ${TimeOfDay.fromDateTime(expiry).format(context)}'),
+                          Wrap(
+                            spacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              if (ping?.blocked != true)
+                                FilledButton.tonalIcon(
+                                  onPressed: () => _openPickupSms(handoff),
+                                  icon: const Icon(Icons.sms_outlined),
+                                  label: Text(widget.l10n.tr('sms_code')),
+                                ),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                      ClipboardData(text: handoff.otp));
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            widget.l10n.tr('code_copied'))),
+                                  );
+                                },
+                                icon: const Icon(Icons.copy, size: 16),
+                                label: Text(widget.l10n.tr('copy_code')),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 12),
                           RecoveryQr(
                               data:
@@ -364,56 +413,17 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                   ],
                   const SizedBox(height: 12),
                   GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(widget.l10n.tr('chat'),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600)),
-                        for (final message in widget.store.messages
-                            .where((m) => m.pingId == handoff.pingId))
-                          Align(
-                            alignment: message.senderRole == 'FINDER'
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(top: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: message.senderRole == 'FINDER'
-                                    ? AppPalette.mint400
-                                    : AppPalette.surface,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(message.body),
-                            ),
-                          ),
-                        if (closed || ping?.blocked == true)
-                          Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(widget.l10n.tr('conversation_closed')),
-                          )
-                        else
-                          Row(
-                            children: [
-                              Expanded(
-                                  child: TextField(
-                                controller: _chatCtrl,
-                                onSubmitted: (_) => _send(handoff.pingId),
-                                decoration: InputDecoration(
-                                    hintText: widget.l10n.tr('message')),
-                              )),
-                              IconButton(
-                                tooltip: widget.l10n.tr('send_message'),
-                                onPressed: _sending
-                                    ? null
-                                    : () => _send(handoff.pingId),
-                                icon: const Icon(Icons.send),
-                              ),
-                            ],
-                          ),
-                      ],
+                    child: HandoffChat(
+                      key: ValueKey(handoff.pingId),
+                      messages: widget.store.messages
+                          .where((message) => message.pingId == handoff.pingId)
+                          .toList(),
+                      senderRole: 'FINDER',
+                      controller: _chatCtrl,
+                      l10n: widget.l10n,
+                      closed: closed || ping?.blocked == true,
+                      sending: _sending,
+                      onSend: () => _send(handoff.pingId),
                     ),
                   ),
                 ] else ...[

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silent_ping/main.dart';
@@ -62,8 +63,13 @@ void main() {
 
   test('finder item JSON does not require owner-only escrow state', () {
     final item = TrackedItem.fromJson({
-      'id': 'test-item', 'qrSlug': 'test-tag', 'name': 'Test item',
-      'category': 'Other', 'status': 'safe', 'publicNote': '', 'bountyLabel': '',
+      'id': 'test-item',
+      'qrSlug': 'test-tag',
+      'name': 'Test item',
+      'category': 'Other',
+      'status': 'safe',
+      'publicNote': '',
+      'bountyLabel': '',
     });
     expect(item.escrowState, EscrowState.none);
   });
@@ -131,6 +137,14 @@ void main() {
   });
 
   testWidgets('an open app accepts an incoming finder link', (tester) async {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    Uri? sms;
+    messenger.setMockMethodCallHandler(launcher, (call) async {
+      sms = Uri.parse(call.arguments['url'] as String);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
     await tester.pumpWidget(const SilentPingApp());
     await tester.pumpAndSettle();
 
@@ -145,6 +159,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Report sent'), findsOneWidget);
     expect(find.text('Handoff Code'), findsOneWidget);
+
+    await tester.tap(find.text('Text code'));
+    await tester.pumpAndSettle();
+    expect(sms?.scheme, 'sms');
+    expect(sms?.path, isEmpty);
+    final message = sms!.queryParameters['body']!;
+    final code = RegExp(r'\b\d{6}\b').firstMatch(message)!.group(0)!;
+    expect(find.text(code), findsOneWidget);
+
+    final composer = find.widgetWithText(TextField, 'Message');
+    await tester.scrollUntilVisible(composer, 240,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final send = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Send message',
+    );
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    await tester.enterText(composer, 'I am at the pickup spot.');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('I am at the pickup spot.'), findsOneWidget);
+    expect(tester.widget<TextField>(composer).controller!.text, isEmpty);
   });
 
   testWidgets('an unrecognized item tag offers another scan', (tester) async {

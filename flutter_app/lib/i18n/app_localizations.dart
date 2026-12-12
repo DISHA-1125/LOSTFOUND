@@ -70,6 +70,11 @@ class AppLocalizations {
       'report_again': 'Report again',
       'renew_code': 'Get a new code',
       'show_at_pickup': 'Show this code at pickup.',
+      'sms_code': 'Text code',
+      'copy_code': 'Copy code',
+      'code_copied': 'Pickup code copied.',
+      'sms_unavailable':
+          'Could not open Messages. Copy the code to send it manually.',
       'copy_qr': 'Copy QR payload',
       'qr_copied': 'Handoff QR copied.',
       'conversation_closed': 'Conversation closed',

@@ -4,6 +4,7 @@ import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
 import '../widgets/handoff_verifier.dart';
+import '../widgets/handoff_chat.dart';
 import '../widgets/live_location.dart';
 import '../widgets/recovery_qr.dart';
 
@@ -403,48 +404,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                ...chat.map(
-                  (m) => Align(
-                    alignment: m.senderRole == 'OWNER'
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: m.senderRole == 'OWNER'
-                            ? AppPalette.pine600.withValues(alpha: 0.65)
-                            : AppPalette.canvas.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(m.body, style: const TextStyle(fontSize: 12)),
-                    ),
-                  ),
+                HandoffChat(
+                  key: ValueKey('chat-${activePing.id}'),
+                  messages: chat,
+                  senderRole: 'OWNER',
+                  controller: _chatCtrl,
+                  l10n: widget.l10n,
+                  closed: activePing.blocked || activePing.isResolved,
+                  sending: _sending,
+                  onSend: () => _sendMessage(activePing.id),
                 ),
-                if (!activePing.blocked && !activePing.isResolved) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _chatCtrl,
-                          onSubmitted: (_) => _sendMessage(activePing.id),
-                          decoration: InputDecoration(
-                              hintText: widget.l10n.tr('message'),
-                              isDense: true),
-                        ),
-                      ),
-                      IconButton(
-                        icon:
-                            const Icon(Icons.send, color: AppPalette.subtleInk),
-                        tooltip: widget.l10n.tr('send_message'),
-                        onPressed:
-                            _sending ? null : () => _sendMessage(activePing.id),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
