@@ -26,13 +26,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
-  final _chatCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _chatCtrl.dispose();
-    super.dispose();
-  }
 
   void _showAddModal() {
     final nameCtrl = TextEditingController();
@@ -105,24 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  bool _sending = false;
   String? _selectedPingId;
-
-  Future<void> _sendMessage(String pingId) async {
-    final text = _chatCtrl.text;
-    if (_sending || text.trim().isEmpty) return;
-    setState(() => _sending = true);
-    try {
-      await widget.store.sendLiveMessage(pingId, 'OWNER', text);
-      if (mounted && _chatCtrl.text == text) _chatCtrl.clear();
-    } on LiveActionError catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +331,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         .toList(),
                     onChanged: (id) => setState(() {
                       _selectedPingId = id;
-                      _chatCtrl.clear();
                     }),
                   ),
                 Row(
@@ -408,11 +383,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: ValueKey('chat-${activePing.id}'),
                   messages: chat,
                   senderRole: 'OWNER',
-                  controller: _chatCtrl,
                   l10n: widget.l10n,
                   closed: activePing.blocked || activePing.isResolved,
-                  sending: _sending,
-                  onSend: () => _sendMessage(activePing.id),
+                  onSend: (text) => widget.store
+                      .sendLiveMessage(activePing.id, 'OWNER', text),
                 ),
               ],
             ),

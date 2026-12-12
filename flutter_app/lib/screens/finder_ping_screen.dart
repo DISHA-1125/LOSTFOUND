@@ -32,7 +32,6 @@ class FinderPingScreen extends StatefulWidget {
 
 class _FinderPingScreenState extends State<FinderPingScreen> {
   final _noteCtrl = TextEditingController();
-  final _chatCtrl = TextEditingController();
   double? _lat;
   double? _lng;
   int? _accuracyM;
@@ -43,7 +42,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   late String _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
   Timer? _expiryTimer;
   bool _submitting = false;
-  bool _sending = false;
   bool _queuedOffline = false;
 
   @override
@@ -81,7 +79,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   void dispose() {
     _expiryTimer?.cancel();
     _noteCtrl.dispose();
-    _chatCtrl.dispose();
     super.dispose();
   }
 
@@ -177,7 +174,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
 
   void _startNewReport() {
     _noteCtrl.clear();
-    _chatCtrl.clear();
     _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
     setState(() {
       _lat = _lng = null;
@@ -200,21 +196,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
       _showError(error);
     } finally {
       if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  Future<void> _send(String pingId) async {
-    if (_sending || _chatCtrl.text.trim().isEmpty) return;
-    setState(() => _sending = true);
-    final text = _chatCtrl.text;
-    try {
-      await widget.store
-          .sendLiveMessage(pingId, 'FINDER', text, finderKey: _clientPingId);
-      if (mounted && _chatCtrl.text == text) _chatCtrl.clear();
-    } on LiveActionError catch (error) {
-      _showError(error);
-    } finally {
-      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -419,11 +400,11 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           .where((message) => message.pingId == handoff.pingId)
                           .toList(),
                       senderRole: 'FINDER',
-                      controller: _chatCtrl,
                       l10n: widget.l10n,
                       closed: closed || ping?.blocked == true,
-                      sending: _sending,
-                      onSend: () => _send(handoff.pingId),
+                      onSend: (text) => widget.store.sendLiveMessage(
+                          handoff.pingId, 'FINDER', text,
+                          finderKey: _clientPingId),
                     ),
                   ),
                 ] else ...[

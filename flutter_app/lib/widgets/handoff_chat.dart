@@ -1,36 +1,137 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
+import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
 
-class HandoffChat extends StatelessWidget {
+class HandoffChat extends StatefulWidget {
   const HandoffChat({
     super.key,
     required this.messages,
     required this.senderRole,
-    required this.controller,
     required this.l10n,
     required this.closed,
-    required this.sending,
     required this.onSend,
   });
 
   final List<ChatMessage> messages;
   final String senderRole;
-  final TextEditingController controller;
   final AppLocalizations l10n;
   final bool closed;
-  final bool sending;
-  final VoidCallback onSend;
+  final Future<void> Function(String) onSend;
+
+  @override
+  State<HandoffChat> createState() => _HandoffChatState();
+}
+
+class _HandoffChatState extends State<HandoffChat> {
+  static const _darkPreference = 'silent_ping_dark_chat';
+  final _controller = TextEditingController();
+  late final _prefs = SharedPreferences.getInstance();
+  bool? _dark;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTheme();
+  }
+
+  Future<void> _loadTheme() async {
+    try {
+      final saved = (await _prefs).getBool(_darkPreference);
+      if (mounted && _dark == null && saved != null)
+        setState(() => _dark = saved);
+    } catch (_) {
+      // Use device appearance when browser storage is unavailable.
+    }
+  }
+
+  Future<void> _setDark(bool dark) async {
+    setState(() => _dark = dark);
+    try {
+      await (await _prefs).setBool(_darkPreference, dark);
+    } catch (_) {
+      // The theme still applies to the open chat.
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text;
+    if (widget.closed || _sending || text.trim().isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await widget.onSend(text);
+      if (mounted && _controller.text == text) _controller.clear();
+    } on LiveActionError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final dark =
+        _dark ?? MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final theme = dark
+        ? ThemeData.dark(useMaterial3: true).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppPalette.champagne,
+              onPrimary: AppPalette.obsidian,
+              surface: AppPalette.obsidian,
+              onSurface: AppPalette.surface,
+            ),
+            textTheme: Theme.of(context).textTheme.apply(
+                  bodyColor: AppPalette.surface,
+                  displayColor: AppPalette.surface,
+                ),
+          )
+        : Theme.of(context);
+    return Theme(
+      data: theme,
+      child: Material(
+        color: dark ? AppPalette.obsidian : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: _content(theme, dark),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(ThemeData theme, bool dark) {
+    final messages = widget.messages;
+    final l10n = widget.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.tr('chat'), style: theme.textTheme.titleMedium),
+        Row(children: [
+          Expanded(
+              child: Text(
+                  l10n.tr(widget.senderRole == 'OWNER'
+                      ? 'chat_with_finder'
+                      : 'chat_with_owner'),
+                  style: theme.textTheme.titleMedium)),
+          IconButton(
+            tooltip: l10n.tr(dark ? 'light_chat' : 'dark_chat'),
+            onPressed: () => _setDark(!dark),
+            icon: Icon(
+                dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+          ),
+        ]),
         if (messages.isNotEmpty)
           LayoutBuilder(builder: (context, constraints) {
             return ConstrainedBox(
@@ -43,7 +144,7 @@ class HandoffChat extends StatelessWidget {
                 itemCount: messages.length,
                 itemBuilder: (context, index) {
                   final message = messages[messages.length - 1 - index];
-                  final mine = message.senderRole == senderRole;
+                  final mine = message.senderRole == widget.senderRole;
                   return Align(
                     alignment:
                         mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -55,13 +156,18 @@ class HandoffChat extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color:
-                              mine ? AppPalette.aubergine : AppPalette.surface,
+                          color: mine
+                              ? AppPalette.aubergine
+                              : dark
+                                  ? AppPalette.ink
+                                  : AppPalette.surface,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: SelectableText(message.body,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: mine ? AppPalette.surface : AppPalette.ink,
+                              color: mine || dark
+                                  ? AppPalette.surface
+                                  : AppPalette.ink,
                             )),
                       ),
                     ),
@@ -71,7 +177,7 @@ class HandoffChat extends StatelessWidget {
             );
           }),
         const SizedBox(height: 8),
-        if (closed)
+        if (widget.closed)
           Text(l10n.tr('conversation_closed'))
         else
           Row(
@@ -79,16 +185,16 @@ class HandoffChat extends StatelessWidget {
             children: [
               Expanded(
                 child: TextField(
-                  controller: controller,
+                  controller: _controller,
                   minLines: 1,
                   maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
+                  onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
                     hintText: l10n.tr('message'),
                     filled: true,
-                    fillColor: AppPalette.surface,
+                    fillColor: dark ? AppPalette.ink : AppPalette.surface,
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(20)),
                     contentPadding: const EdgeInsets.symmetric(
@@ -98,14 +204,14 @@ class HandoffChat extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               ValueListenableBuilder(
-                valueListenable: controller,
+                valueListenable: _controller,
                 builder: (context, value, _) => IconButton.filled(
                   tooltip: l10n.tr('send_message'),
                   constraints:
                       const BoxConstraints.tightFor(width: 48, height: 48),
                   onPressed:
-                      sending || value.text.trim().isEmpty ? null : onSend,
-                  icon: sending
+                      _sending || value.text.trim().isEmpty ? null : _send,
+                  icon: _sending
                       ? const SizedBox.square(
                           dimension: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silent_ping/main.dart';
 import 'package:silent_ping/models/silent_ping_models.dart';
 import 'package:silent_ping/state/silent_ping_store.dart';
+import 'package:silent_ping/widgets/handoff_chat.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -175,6 +176,17 @@ void main() {
     final send = find.byWidgetPredicate(
       (widget) => widget is IconButton && widget.tooltip == 'Send message',
     );
+    expect(find.byType(HandoffChat), findsOneWidget);
+    expect(find.text('Chat with owner'), findsOneWidget);
+    final darkChat = find.byTooltip('Dark chat');
+    await tester.ensureVisible(darkChat);
+    await tester.tap(darkChat);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Light chat'), findsOneWidget);
+    expect(
+        (await SharedPreferences.getInstance())
+            .getBool('silent_ping_dark_chat'),
+        isTrue);
     expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(composer, 'I am at the pickup spot.');
     await tester.pumpAndSettle();
