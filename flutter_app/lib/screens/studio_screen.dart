@@ -28,17 +28,17 @@ class _StudioScreenState extends State<StudioScreen> {
   static const _preferenceKey = 'silent_ping_sticker_design';
   static const _appColors = (
     name: 'App colors',
-    background: AppPalette.surface,
-    accent: AppPalette.coral,
+    background: AppPalette.obsidian,
+    accent: AppPalette.champagne,
   );
   static const _presets = [
     _appColors,
     (
-      name: 'Cobalt',
-      background: AppPalette.deepCobalt,
-      accent: AppPalette.coral
+      name: 'Aubergine',
+      background: AppPalette.aubergine,
+      accent: AppPalette.champagne
     ),
-    (name: 'Blush', background: AppPalette.blush, accent: AppPalette.cobalt),
+    (name: 'Silk', background: AppPalette.silk, accent: AppPalette.aubergine),
     (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
   static const _grids = [(2, 4), (3, 6), (4, 8)];
@@ -80,7 +80,7 @@ class _StudioScreenState extends State<StudioScreen> {
       background: background,
       accent: accent,
       ink: background == _appColors.background && accent == _appColors.accent
-          ? AppPalette.deepCobalt
+          ? AppPalette.surface
           : background.computeLuminance() > 0.179
               ? Colors.black
               : Colors.white,

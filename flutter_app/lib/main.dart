@@ -240,19 +240,22 @@ class _MobileShellState extends State<_MobileShell> {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
-        backgroundColor: AppPalette.surface,
+        backgroundColor: AppPalette.obsidian,
+        foregroundColor: AppPalette.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: _tab != 0
             ? IconButton(
                 tooltip: l10n.tr('back_home'),
                 onPressed: () => setState(() => _tab = 0),
-                icon: const AppVectorIcon.chevronLeft(size: 18),
+                icon: const AppVectorIcon.chevronLeft(
+                    size: 18, color: AppPalette.surface),
               )
             : IconButton(
                 tooltip: l10n.tr('quick_access'),
                 onPressed: _openQuickMenu,
-                icon: const AppVectorIcon.menu(size: 20),
+                icon: const AppVectorIcon.menu(
+                    size: 20, color: AppPalette.surface),
               ),
         title: Text(
           l10n.tr('app_title'),
@@ -265,17 +268,18 @@ class _MobileShellState extends State<_MobileShell> {
             icon: Icon(
               widget.store.isOnline ? Icons.wifi : Icons.wifi_off,
               color: widget.store.isOnline
-                  ? AppPalette.subtleInk
-                  : AppPalette.amber400,
+                  ? AppPalette.surface
+                  : AppPalette.champagne,
               size: 20,
             ),
           ),
-          LanguageButton(store: widget.store),
+          LanguageButton(store: widget.store, iconColor: AppPalette.champagne),
           if (_tab != 0)
             IconButton(
               tooltip: l10n.tr('quick_access'),
               onPressed: _openQuickMenu,
-              icon: const AppVectorIcon.menu(size: 20),
+              icon:
+                  const AppVectorIcon.menu(size: 20, color: AppPalette.surface),
             ),
         ],
       ),
@@ -318,8 +322,9 @@ class _MobileShellState extends State<_MobileShell> {
                   _NavBtn(
                     customIcon: AppVectorIcon.home(
                       size: 20,
-                      color:
-                          _tab == 0 ? AppPalette.pine600 : AppPalette.subtleInk,
+                      color: _tab == 0
+                          ? AppPalette.champagne
+                          : AppPalette.subtleInk,
                     ),
                     label: l10n.tr('nav_home'),
                     active: _tab == 0,
@@ -376,7 +381,7 @@ class _NavBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppPalette.pine600 : AppPalette.subtleInk;
+    final color = active ? AppPalette.champagne : AppPalette.subtleInk;
     return Expanded(
         child: Semantics(
       button: true,
@@ -392,9 +397,7 @@ class _NavBtn extends StatelessWidget {
           curve: Curves.easeOutCubic,
           constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
-            color: active
-                ? Theme.of(context).colorScheme.primaryContainer
-                : Colors.transparent,
+            color: active ? AppPalette.aubergine : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(

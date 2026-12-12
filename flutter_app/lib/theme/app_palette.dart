@@ -2,21 +2,21 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppPalette {
-  static const Color canvas = Color(0xFFF1F4FF);
-  static const Color surface = Color(0xFFFCFBFF);
-  static const Color ink = Color(0xFF152145);
-  static const Color cobalt = Color(0xFF203E9B);
-  static const Color deepCobalt = Color(0xFF172E76);
-  static const Color coral = Color(0xFFFF8C7A);
-  static const Color blush = Color(0xFFFFE8E3);
-  static const Color outline = Color(0xFFCBD5F1);
-  static const Color pine600 = cobalt;
-  static const Color mint400 = coral;
-  static const Color subtleInk = Color(0xFF425378);
-  static const Color muted = Color(0xFF555F77);
+  static const Color canvas = Color(0xFFE7E1EB);
+  static const Color surface = Color(0xFFF8F4EF);
+  static const Color ink = Color(0xFF251B30);
+  static const Color aubergine = Color(0xFF45294F);
+  static const Color obsidian = Color(0xFF221929);
+  static const Color champagne = Color(0xFFD9B881);
+  static const Color silk = Color(0xFFF0E2CE);
+  static const Color outline = Color(0xFFD1C3D4);
+  static const Color pine600 = aubergine;
+  static const Color mint400 = champagne;
+  static const Color subtleInk = Color(0xFF594961);
+  static const Color muted = Color(0xFF64566B);
 
   // Copper and amber
-  static const Color backdropEnd = Color(0xFFDCE5FF);
+  static const Color backdropEnd = Color(0xFFDCD0E2);
   static const Color copper800 = Color(0xFF782D31);
   static const Color copper600 = Color(0xFF922F36);
   static const Color copper500 = Color(0xFF9F3840);
@@ -25,7 +25,7 @@ class AppPalette {
   static const Color cream50 = Color(0xFFFFF1E5);
 
   // Scanner glass defaults
-  static const Color scannerDefaultTeal = Color(0xFF849BE0);
+  static const Color scannerDefaultTeal = Color(0xFF9E82A8);
   static const double scannerDefaultOpacity = 0.15;
   static const double scannerDefaultBlur = 14.0;
   static const double scannerDefaultRadius = 23.0;
@@ -44,10 +44,10 @@ class AppPalette {
 
   static const _tabColors = [
     backdropEnd,
-    Color(0xFFE3E9FC),
-    blush,
-    Color(0xFFD9E3FF),
-    Color(0xFFE6E8FB),
+    Color(0xFFE0D5E5),
+    silk,
+    Color(0xFFD9CDDF),
+    Color(0xFFE5D9DD),
   ];
 
   static ThemeData lightTheme() {
@@ -65,7 +65,7 @@ class AppPalette {
         primaryContainer: backdropEnd,
         onPrimaryContainer: ink,
         secondary: copper500,
-        secondaryContainer: blush,
+        secondaryContainer: silk,
         onSecondaryContainer: ink,
         surface: surface,
         onPrimary: Colors.white,

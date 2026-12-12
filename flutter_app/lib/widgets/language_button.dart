@@ -5,16 +5,18 @@ import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
 
 class LanguageButton extends StatelessWidget {
-  const LanguageButton({super.key, required this.store});
+  const LanguageButton(
+      {super.key, required this.store, this.iconColor = AppPalette.pine600});
 
   final SilentPingStore store;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
     final label = AppLocalizations(store.locale).tr('language');
     return IconButton(
       tooltip: label,
-      icon: const Icon(Icons.language, color: AppPalette.pine600),
+      icon: Icon(Icons.language, color: iconColor),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         backgroundColor: AppPalette.surface,

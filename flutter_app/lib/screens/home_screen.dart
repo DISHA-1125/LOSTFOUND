@@ -32,7 +32,7 @@ class HomeScreen extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [AppPalette.deepCobalt, AppPalette.cobalt],
+              colors: [AppPalette.obsidian, AppPalette.aubergine],
             ),
           ),
           child:
@@ -46,7 +46,7 @@ class HomeScreen extends StatelessWidget {
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: AppPalette.coral,
+                    backgroundColor: AppPalette.champagne,
                     foregroundColor: AppPalette.ink),
                 onPressed: () => onNavigateTab(1),
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
