@@ -5,25 +5,25 @@ class AppVectorIcon extends StatelessWidget {
   const AppVectorIcon.home({
     super.key,
     this.size = 24,
-    this.color = const Color(0xFFE3E3E3),
+    this.color = const Color(0xFF263B36),
   }) : kind = _IconKind.home;
 
   const AppVectorIcon.menu({
     super.key,
     this.size = 24,
-    this.color = const Color(0xFFE3E3E3),
+    this.color = const Color(0xFF263B36),
   }) : kind = _IconKind.menu;
 
   const AppVectorIcon.chevronRight({
     super.key,
     this.size = 24,
-    this.color = const Color(0xFFE3E3E3),
+    this.color = const Color(0xFF263B36),
   }) : kind = _IconKind.chevronRight;
 
   const AppVectorIcon.chevronLeft({
     super.key,
     this.size = 24,
-    this.color = const Color(0xFFE3E3E3),
+    this.color = const Color(0xFF263B36),
   }) : kind = _IconKind.chevronLeft;
 
   final double size;

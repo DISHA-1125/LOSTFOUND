@@ -1,12 +1,16 @@
-import 'dart:io';
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
+import '../widgets/recovery_qr.dart';
+import '../widgets/live_location.dart';
+import '../widgets/language_button.dart';
 
 class FinderPingScreen extends StatefulWidget {
   const FinderPingScreen({
@@ -32,19 +36,48 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   int? _accuracyM;
   String? _selectedLandmark;
   String? _photoPath;
-  PingRecord? _submittedPing;
+  Uint8List? _photoBytes;
+  HandoffCode? _handoff;
+  late String _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
+  Timer? _expiryTimer;
+  bool _submitting = false;
+  bool _sending = false;
   bool _queuedOffline = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.store.incrementScanCount(widget.slug);
+      if (mounted) {
+        widget.store.incrementScanCount(widget.slug);
+        unawaited(_resume());
+      }
     });
+  }
+
+  Future<void> _resume() async {
+    if (!widget.store.hasBackend) return;
+    setState(() => _submitting = true);
+    try {
+      final key = await widget.store.readFinderSession(widget.slug);
+      if (!mounted || key == null) return;
+      _clientPingId = key;
+      if (widget.store.offlineQueue.any((entry) => entry.clientPingId == key)) {
+        setState(() => _queuedOffline = true);
+        return;
+      }
+      final result = await widget.store.resumeFinderSession(widget.slug, key);
+      if (mounted) _setHandoff(result);
+    } catch (_) {
+      // A removed report can be submitted again using the item tag.
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
   void dispose() {
+    _expiryTimer?.cancel();
     _noteCtrl.dispose();
     _chatCtrl.dispose();
     super.dispose();
@@ -53,8 +86,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   Future<void> _requestGps() async {
     try {
       final perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        return;
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        throw StateError('Location permission denied');
       }
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -62,17 +96,18 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
           timeLimit: Duration(seconds: 10),
         ),
       );
+      if (!mounted) return;
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
         _accuracyM = pos.accuracy.round();
       });
     } catch (_) {
-      setState(() {
-        _lat = 12.9718;
-        _lng = 77.5948;
-        _accuracyM = 14;
-      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Location unavailable. You can select a landmark.')),
+      );
     }
   }
 
@@ -85,28 +120,106 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         imageQuality: 72,
       );
       if (picked != null) {
-        setState(() => _photoPath = picked.path);
+        final bytes = await picked.readAsBytes();
+        if (!mounted) return;
+        setState(() {
+          _photoPath = picked.path;
+          _photoBytes = bytes;
+        });
       }
     } catch (_) {
       // Camera unavailable
     }
   }
 
-  void _submit() {
-    final res = widget.store.submitFinderPing(
-      qrSlug: widget.slug,
-      clientPingId: 'cpid-${DateTime.now().millisecondsSinceEpoch}',
-      lat: _lat,
-      lng: _lng,
-      accuracyM: _accuracyM,
-      landmarkName: _selectedLandmark,
-      note: _noteCtrl.text,
-      photoPath: _photoPath,
-    );
+  Future<void> _submit(TrackedItem item) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final result = await widget.store.submitLivePing(QueuedPing(
+        qrSlug: widget.slug,
+        itemName: item.name,
+        clientPingId: _clientPingId,
+        lat: _lat,
+        lng: _lng,
+        accuracyM: _accuracyM,
+        landmarkName: _selectedLandmark,
+        note: _noteCtrl.text,
+        photoPath: _photoPath,
+      ));
+      if (result != null || !widget.store.isOnline) {
+        unawaited(widget.store
+            .rememberFinderSession(widget.slug, _clientPingId)
+            .catchError((Object _) {}));
+      }
+      if (!mounted) return;
+      _setHandoff(result);
+      setState(() => _queuedOffline = result == null && !widget.store.isOnline);
+    } on LiveActionError catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _setHandoff(HandoffCode? code) {
+    _expiryTimer?.cancel();
+    final expiry = code?.expiresAt;
+    if (expiry != null && expiry.isAfter(DateTime.now())) {
+      _expiryTimer = Timer(expiry.difference(DateTime.now()), () {
+        if (mounted) setState(() {});
+      });
+    }
+    setState(() => _handoff = code);
+  }
+
+  void _startNewReport() {
+    _noteCtrl.clear();
+    _chatCtrl.clear();
+    _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
     setState(() {
-      _submittedPing = res;
-      _queuedOffline = res == null && !widget.store.isOnline;
+      _lat = _lng = null;
+      _accuracyM = null;
+      _selectedLandmark = null;
+      _photoBytes = null;
+      _photoPath = null;
     });
+    _setHandoff(null);
+  }
+
+  Future<void> _renew(HandoffCode handoff) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final code =
+          await widget.store.renewHandoff(handoff.pingId, _clientPingId);
+      if (mounted) _setHandoff(code);
+    } on LiveActionError catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _send(String pingId) async {
+    if (_sending || _chatCtrl.text.trim().isEmpty) return;
+    setState(() => _sending = true);
+    final text = _chatCtrl.text;
+    try {
+      await widget.store
+          .sendLiveMessage(pingId, 'FINDER', text, finderKey: _clientPingId);
+      if (mounted && _chatCtrl.text == text) _chatCtrl.clear();
+    } on LiveActionError catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  void _showError(LiveActionError error) {
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
   }
 
   @override
@@ -114,181 +227,325 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     final item = widget.store.findBySlug(widget.slug);
     if (item == null) {
       return Scaffold(
-        backgroundColor: AppPalette.navy900,
-        appBar: AppBar(backgroundColor: Colors.transparent),
-        body: const Center(child: Text('Unknown Tag · Zero PII disclosed')),
+        backgroundColor: AppPalette.canvas,
+        appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            actions: [LanguageButton(store: widget.store)]),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: GlassCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.qr_code_scanner, color: AppPalette.pine600),
+                  const SizedBox(height: 12),
+                  Text(widget.l10n.tr('unknown_tag'),
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  if (widget.store.publicFinderTag == null)
+                    OutlinedButton(
+                      onPressed: () =>
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                        '/scan',
+                        ModalRoute.withName(Navigator.defaultRouteName),
+                      ),
+                      child: Text(widget.l10n.tr('scan_again')),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
 
+    final handoff = _handoff;
+    final ping = widget.store.pings
+        .where((entry) => entry.id == handoff?.pingId)
+        .firstOrNull;
+    final closed = ping?.isResolved == true;
+    final expired = handoff?.expiresAt?.isAfter(DateTime.now()) == false;
     return Scaffold(
-      backgroundColor: AppPalette.navy900,
+      backgroundColor: AppPalette.canvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         title: Text(item.name, style: const TextStyle(fontSize: 16)),
+        actions: [LanguageButton(store: widget.store)],
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppPalette.navy900, AppPalette.navy800, AppPalette.crimson950],
-          ),
+          gradient: AppPalette.backgroundGradient,
         ),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_queuedOffline)
-              const GlassCard(
-                tintColor: AppPalette.crimson500,
-                tintOpacity: 0.35,
-                child: Text('Queued offline. Auto-syncs on reconnect.'),
-              )
-            else if (_submittedPing != null)
-              GlassCard(
-                child: Column(
-                  children: [
-                    Text(
-                      widget.l10n.tr('owner_alerted'),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_queuedOffline)
+                  GlassCard(
+                    tintColor: AppPalette.copper500,
+                    tintOpacity: 0.35,
+                    child: Text(widget.l10n.tr('queued_status')),
+                  )
+                else if (handoff != null) ...[
+                  if (!closed)
+                    Padding(
+                      padding: EdgeInsets.only(left: 4, bottom: 10),
+                      child: Text(widget.l10n.tr('report_sent'),
+                          style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      widget.l10n.tr('handoff_code'),
-                      style: const TextStyle(fontSize: 11, color: AppPalette.ice300),
-                    ),
-                    Text(
-                      _submittedPing!.otp,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 6,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: QrImageView(
-                        data: 'silentping:handoff:${_submittedPing!.id}:${_submittedPing!.otp}',
-                        size: 100,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
+                  GlassCard(
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _chatCtrl,
-                            decoration: InputDecoration(
-                              hintText: widget.l10n.tr('chat'),
-                              isDense: true,
-                            ),
+                        Text(
+                            closed
+                                ? widget.l10n.tr('handoff_closed')
+                                : widget.l10n.tr('handoff_code'),
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w600)),
+                        if (closed)
+                          TextButton(
+                              onPressed: _startNewReport,
+                              child: Text(widget.l10n.tr('report_again'))),
+                        if (!closed && expired)
+                          TextButton(
+                            onPressed:
+                                _submitting ? null : () => _renew(handoff),
+                            child: Text(widget.l10n.tr('renew_code')),
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.send),
-                          onPressed: () {
-                            widget.store.sendMessage(
-                              _submittedPing!.id,
-                              'FINDER',
-                              _chatCtrl.text,
-                            );
-                            _chatCtrl.clear();
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              )
-            else
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (item.status == ItemStatus.lost)
-                      GlassCard(
-                        padding: const EdgeInsets.all(12),
-                        tintColor: AppPalette.crimson500,
-                        tintOpacity: 0.42,
-                        borderColor: AppPalette.rose200,
-                        child: Text('${item.bountyLabel} · ${item.publicNote}'),
-                      ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppPalette.blue600),
-                        onPressed: _requestGps,
-                        icon: const Icon(Icons.my_location, size: 18),
-                        label: Text(
-                          _lat == null
-                              ? widget.l10n.tr('share_gps')
-                              : 'GPS ±${_accuracyM ?? 15}m',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedLandmark,
-                      dropdownColor: AppPalette.navy800,
-                      hint: Text(widget.l10n.tr('select_landmark')),
-                      items: widget.store.landmarks
-                          .map((l) => DropdownMenuItem(value: l.name, child: Text(l.name)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _selectedLandmark = v),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _noteCtrl,
-                      maxLength: 280,
-                      maxLines: 2,
-                      decoration: InputDecoration(hintText: widget.l10n.tr('note_hint')),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _pickPhoto,
-                          icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                          label: Text(_photoPath == null ? 'Photo' : 'Retake'),
-                        ),
-                        if (_photoPath != null) ...[
-                          const SizedBox(width: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.file(
-                              File(_photoPath!),
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.cover,
-                            ),
+                        if (!closed && !expired) ...[
+                          const SizedBox(height: 4),
+                          Text(widget.l10n.tr('show_at_pickup')),
+                          const SizedBox(height: 8),
+                          Text(handoff.otp,
+                              style: const TextStyle(
+                                  fontSize: 28, letterSpacing: 6)),
+                          if (handoff.expiresAt case final expiry?)
+                            Text(
+                                'Expires at ${TimeOfDay.fromDateTime(expiry).format(context)}'),
+                          const SizedBox(height: 12),
+                          RecoveryQr(
+                              data:
+                                  'silentping:handoff:${handoff.pingId}:${handoff.otp}',
+                              size: 156),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(ClipboardData(
+                                text:
+                                    'silentping:handoff:${handoff.pingId}:${handoff.otp}',
+                              ));
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                    content: Text(widget.l10n.tr('qr_copied'))),
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: Text(widget.l10n.tr('copy_qr')),
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: AppPalette.crimson500),
-                        onPressed: _submit,
-                        child: Text(
-                          widget.store.isOnline
-                              ? widget.l10n.tr('send_ping')
-                              : widget.l10n.tr('queue_offline'),
-                        ),
-                      ),
+                  ),
+                  if (!closed &&
+                      ping?.blocked != true &&
+                      widget.store.hasBackend &&
+                      widget.store.isOnline) ...[
+                    const SizedBox(height: 12),
+                    LiveLocationShare(
+                      key: ValueKey(handoff.pingId),
+                      store: widget.store,
+                      pingId: handoff.pingId,
+                      finderKey: _clientPingId,
                     ),
                   ],
-                ),
-              ),
-          ],
+                  const SizedBox(height: 12),
+                  GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.l10n.tr('chat'),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
+                        for (final message in widget.store.messages
+                            .where((m) => m.pingId == handoff.pingId))
+                          Align(
+                            alignment: message.senderRole == 'FINDER'
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(top: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: message.senderRole == 'FINDER'
+                                    ? AppPalette.mint400
+                                    : AppPalette.surface,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(message.body),
+                            ),
+                          ),
+                        if (closed || ping?.blocked == true)
+                          Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text(widget.l10n.tr('conversation_closed')),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: TextField(
+                                controller: _chatCtrl,
+                                onSubmitted: (_) => _send(handoff.pingId),
+                                decoration: InputDecoration(
+                                    hintText: widget.l10n.tr('message')),
+                              )),
+                              IconButton(
+                                tooltip: widget.l10n.tr('send_message'),
+                                onPressed: _sending
+                                    ? null
+                                    : () => _send(handoff.pingId),
+                                icon: const Icon(Icons.send),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.qr_code_2,
+                                color: AppPalette.pine600),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(item.category,
+                                  style:
+                                      const TextStyle(color: AppPalette.muted)),
+                            ),
+                            if (item.status == ItemStatus.lost)
+                              Text(widget.l10n.tr('lost'),
+                                  style: const TextStyle(
+                                      color: AppPalette.amber200)),
+                          ],
+                        ),
+                        if (item.publicNote.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(item.publicNote),
+                        ],
+                        if (item.status == ItemStatus.lost &&
+                            item.bountyLabel.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(item.bountyLabel,
+                              style: const TextStyle(color: AppPalette.muted)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.l10n.tr('found_question'),
+                            style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedLandmark,
+                          dropdownColor: AppPalette.surface,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              labelText: widget.l10n.tr('dropoff_landmark')),
+                          items: widget.store.landmarks
+                              .map((landmark) => landmark.name)
+                              .toSet()
+                              .map(
+                                (name) => DropdownMenuItem(
+                                    value: name, child: Text(name)),
+                              )
+                              .toList(),
+                          onChanged: _submitting
+                              ? null
+                              : (value) =>
+                                  setState(() => _selectedLandmark = value),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _noteCtrl,
+                          maxLength: 280,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                              labelText: widget.l10n.tr('dropoff_note')),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (_lat == null)
+                              TextButton.icon(
+                                onPressed: _submitting ? null : _requestGps,
+                                icon: const Icon(Icons.my_location, size: 18),
+                                label: Text(widget.l10n.tr('location_once')),
+                              )
+                            else
+                              InputChip(
+                                avatar: const Icon(Icons.location_on_outlined,
+                                    size: 16),
+                                label: Text(
+                                    'Location attached (±${_accuracyM ?? 15} m)'),
+                                onDeleted: _submitting
+                                    ? null
+                                    : () => setState(() {
+                                          _lat = null;
+                                          _lng = null;
+                                          _accuracyM = null;
+                                        }),
+                              ),
+                            if (!widget.store.hasBackend)
+                              TextButton.icon(
+                                onPressed: _submitting ? null : _pickPhoto,
+                                icon: const Icon(Icons.camera_alt_outlined,
+                                    size: 16),
+                                label: Text(_photoPath == null
+                                    ? 'Add photo'
+                                    : 'Retake photo'),
+                              ),
+                            if (_photoBytes case final bytes?)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.memory(bytes,
+                                    width: 44, height: 44, fit: BoxFit.cover),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: FilledButton(
+                            onPressed: _submitting ? null : () => _submit(item),
+                            child: Text(widget.store.isOnline
+                                ? widget.l10n.tr('report_found')
+                                : widget.l10n.tr('queue_offline')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

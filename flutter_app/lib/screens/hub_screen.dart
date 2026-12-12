@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../i18n/app_localizations.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
+import '../widgets/handoff_verifier.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({super.key, required this.store, required this.l10n});
@@ -14,13 +15,11 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  final _otpCtrl = TextEditingController();
   final _lmNameCtrl = TextEditingController();
   final _lmZoneCtrl = TextEditingController();
 
   @override
   void dispose() {
-    _otpCtrl.dispose();
     _lmNameCtrl.dispose();
     _lmZoneCtrl.dispose();
     super.dispose();
@@ -29,7 +28,8 @@ class _HubScreenState extends State<HubScreen> {
   @override
   Widget build(BuildContext context) {
     final active = widget.store.pings.where((p) => !p.isResolved).toList();
-    final totalScans = widget.store.items.fold<int>(0, (s, i) => s + i.scanCount);
+    final totalScans =
+        widget.store.items.fold<int>(0, (s, i) => s + i.scanCount);
     final verified = widget.store.pings.where((p) => p.isResolved).length;
 
     return ListView(
@@ -48,8 +48,12 @@ class _HubScreenState extends State<HubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Scans', style: TextStyle(fontSize: 10, color: AppPalette.ice300)),
-                    Text('$totalScans', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(widget.l10n.tr('scans'),
+                        style: TextStyle(
+                            fontSize: 10, color: AppPalette.subtleInk)),
+                    Text('$totalScans',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),
@@ -61,8 +65,12 @@ class _HubScreenState extends State<HubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Verified', style: TextStyle(fontSize: 10, color: AppPalette.ice300)),
-                    Text('$verified', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(widget.l10n.tr('verified'),
+                        style: TextStyle(
+                            fontSize: 10, color: AppPalette.subtleInk)),
+                    Text('$verified',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),
@@ -74,10 +82,13 @@ class _HubScreenState extends State<HubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Queued', style: TextStyle(fontSize: 10, color: AppPalette.ice300)),
+                    Text(widget.l10n.tr('queued'),
+                        style: TextStyle(
+                            fontSize: 10, color: AppPalette.subtleInk)),
                     Text(
                       '${widget.store.offlineQueue.length}',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
@@ -97,17 +108,22 @@ class _HubScreenState extends State<HubScreen> {
                     ping.landmarkName ?? 'GPS Ping',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  Text('OTP: ${ping.otp} · ${ping.hubStatus}', style: const TextStyle(fontSize: 11)),
+                  if (ping.hubStatus == 'HELD')
+                    Text(widget.l10n.tr('held_at_hub'),
+                        style: TextStyle(fontSize: 11)),
                   const SizedBox(height: 8),
                   Row(
-                    children: ['HELD', 'COLLECTED', 'ABANDONED']
+                    children: ['HELD', 'ABANDONED']
                         .map(
                           (st) => Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
                               child: OutlinedButton(
-                                onPressed: () => widget.store.updateHubStatus(ping.id, st),
-                                child: Text(st, style: const TextStyle(fontSize: 9)),
+                                onPressed: () =>
+                                    widget.store.updateHubStatus(ping.id, st),
+                                child: Text(st,
+                                    style: const TextStyle(fontSize: 9)),
                               ),
                             ),
                           ),
@@ -115,29 +131,11 @@ class _HubScreenState extends State<HubScreen> {
                         .toList(),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _otpCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(hintText: '6-digit OTP', isDense: true),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: AppPalette.blue600),
-                        onPressed: () {
-                          widget.store.verifyHandoffOtp(
-                            ping.id,
-                            _otpCtrl.text,
-                            verifiedBy: 'HUB',
-                          );
-                          _otpCtrl.clear();
-                        },
-                        child: Text(widget.l10n.tr('verify_otp')),
-                      ),
-                    ],
+                  HandoffVerifier(
+                    key: ValueKey(ping.id),
+                    label: widget.l10n.tr('verify_otp'),
+                    verify: (code) => widget.store
+                        .verifyHandoff(ping.id, code, verifiedBy: 'HUB'),
                   ),
                 ],
               ),
@@ -149,21 +147,24 @@ class _HubScreenState extends State<HubScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Landmarks', style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(widget.l10n.tr('landmarks'),
+                  style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               ...widget.store.landmarks.map(
                 (lm) => Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     '${lm.name} · ${lm.zone}',
-                    style: const TextStyle(fontSize: 11, color: AppPalette.ice100),
+                    style:
+                        const TextStyle(fontSize: 11, color: AppPalette.muted),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _lmNameCtrl,
-                decoration: const InputDecoration(hintText: 'Landmark name', isDense: true),
+                decoration: InputDecoration(
+                    hintText: widget.l10n.tr('landmark_name'), isDense: true),
               ),
               const SizedBox(height: 6),
               Row(
@@ -171,17 +172,23 @@ class _HubScreenState extends State<HubScreen> {
                   Expanded(
                     child: TextField(
                       controller: _lmZoneCtrl,
-                      decoration: const InputDecoration(hintText: 'Zone', isDense: true),
+                      decoration: InputDecoration(
+                          hintText: widget.l10n.tr('zone'), isDense: true),
                     ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: AppPalette.blue600),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppPalette.pine600,
+                      foregroundColor: Colors.white,
+                    ),
                     onPressed: () {
-                      if (_lmNameCtrl.text.trim().isEmpty || _lmZoneCtrl.text.trim().isEmpty) {
+                      if (_lmNameCtrl.text.trim().isEmpty ||
+                          _lmZoneCtrl.text.trim().isEmpty) {
                         return;
                       }
-                      widget.store.addLandmark(_lmNameCtrl.text, _lmZoneCtrl.text);
+                      widget.store
+                          .addLandmark(_lmNameCtrl.text, _lmZoneCtrl.text);
                       _lmNameCtrl.clear();
                       _lmZoneCtrl.clear();
                     },

@@ -9,6 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.7.0
+  url_launcher: ^6.3.2
   qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.2
   pdf: ^3.11.1
@@ -24,3 +30,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/NotoSansTamil-OFL.txt
+    - assets/fonts/NotoSansTelugu-OFL.txt
+    - assets/fonts/NotoSansKannada-OFL.txt
+    - assets/fonts/NotoSansMalayalam-OFL.txt
+  fonts:
+    - family: Noto Sans Tamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil.ttf
+    - family: Noto Sans Telugu
+      fonts:
+        - asset: assets/fonts/NotoSansTelugu.ttf
+    - family: Noto Sans Kannada
+      fonts:
+        - asset: assets/fonts/NotoSansKannada.ttf
+    - family: Noto Sans Malayalam
+      fonts:
+        - asset: assets/fonts/NotoSansMalayalam.ttf

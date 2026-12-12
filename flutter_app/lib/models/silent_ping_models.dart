@@ -45,7 +45,7 @@ class TrackedItem {
         status: ItemStatus.values.byName(json['status'] as String),
         publicNote: json['publicNote'] as String,
         bountyLabel: json['bountyLabel'] as String,
-        escrowState: EscrowState.values.byName(json['escrowState'] as String),
+        escrowState: EscrowState.values.byName((json['escrowState'] as String?) ?? 'none'),
         scanCount: (json['scanCount'] as num?)?.toInt() ?? 0,
       );
 }
@@ -118,6 +118,31 @@ class ChatMessage {
       );
 }
 
+class LiveLocation {
+  const LiveLocation(
+      {required this.latitude,
+      required this.longitude,
+      required this.accuracy,
+      required this.capturedAt,
+      required this.expiresAt});
+
+  final double latitude;
+  final double longitude;
+  final double accuracy;
+  final DateTime capturedAt;
+  final DateTime expiresAt;
+
+  factory LiveLocation.fromJson(Map<String, dynamic> json) => LiveLocation(
+        latitude: (json['lat'] as num).toDouble(),
+        longitude: (json['lng'] as num).toDouble(),
+        accuracy: (json['accuracy'] as num).toDouble(),
+        capturedAt:
+            DateTime.fromMillisecondsSinceEpoch(json['capturedAt'] as int),
+        expiresAt:
+            DateTime.fromMillisecondsSinceEpoch(json['expiresAt'] as int),
+      );
+}
+
 class PingRecord {
   PingRecord({
     required this.id,
@@ -134,6 +159,7 @@ class PingRecord {
     this.isResolved = false,
     this.blocked = false,
     this.hubStatus = 'NONE',
+    this.liveLocation,
   });
 
   final String id;
@@ -150,6 +176,7 @@ class PingRecord {
   bool isResolved;
   bool blocked;
   String hubStatus;
+  final LiveLocation? liveLocation;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -183,6 +210,10 @@ class PingRecord {
         isResolved: (json['isResolved'] as bool?) ?? false,
         blocked: (json['blocked'] as bool?) ?? false,
         hubStatus: (json['hubStatus'] as String?) ?? 'NONE',
+        liveLocation: json['liveLocation'] is Map<String, dynamic>
+            ? LiveLocation.fromJson(
+                json['liveLocation'] as Map<String, dynamic>)
+            : null,
       );
 }
 

@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rmdir, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+
+test('two clients exchange live messages and verify a private, single-use code', { timeout: 20_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'silent-ping-test-'));
+  const databasePath = join(directory, 'state.sqlite');
+  const server = spawn(process.execPath, ['server.mjs'], {
+    cwd: new URL('../', import.meta.url),
+    env: { ...process.env, PORT: '0', SILENT_PING_DB: databasePath, SILENT_PING_LOCATION_LEASE_MS: '900' },
+  });
+  const exit = once(server, 'exit');
+  const streamSignal = new AbortController();
+  try {
+    const [line] = await Promise.race([
+      once(server.stdout, 'data'),
+      exit.then(([code]) => { throw new Error(`Server exited with code ${code}`); }),
+    ]);
+    const port = /localhost:(\d+)/.exec(line.toString())[1];
+    const origin = `http://127.0.0.1:${port}`;
+    const stateURL = `${origin}/api/state`;
+    assert.equal((await fetch(`${origin}/s/demo-bag/?src=qr`)).status, 200);
+    assert.equal((await fetch(`${origin}/scan`)).status, 200);
+    const json = { 'content-type': 'application/json' };
+    const state = {
+      locale: 'te', offlineQueue: [], pings: [], messages: [], landmarks: [],
+      items: [{ id: 'bag', qrSlug: 'demo-bag', status: 'lost', escrowState: 'locked' }],
+    };
+    const initial = await fetch(stateURL);
+    assert.equal((await fetch(stateURL, { method: 'PUT', headers: {
+      ...json, 'x-workspace-revision': `W/${initial.headers.get('etag')}`,
+    }, body: JSON.stringify(state) })).status, 200);
+
+    const events = await fetch(`${origin}/api/events`, { signal: streamSignal.signal });
+    const reader = events.body.pipeThrough(new TextDecoderStream()).getReader();
+    const initialEvent = (await reader.read()).value;
+    assert.match(initialEvent, /data: 1/);
+
+    async function action(body, status = 200) {
+      const response = await fetch(`${origin}/api/actions`, {
+        method: 'POST', headers: json, body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      assert.equal(response.status, status, JSON.stringify(result));
+      return result;
+    }
+    const key = 'cpid-23456789abcdefgh';
+    const submit = { action: 'submit', slug: 'demo-bag', key };
+    const { pingId, otp } = await action(submit);
+    assert.match(otp, /^\d{6}$/);
+    assert.equal((await action(submit)).pingId, pingId);
+    assert.equal((await action({ ...submit, action: 'resume' })).otp, otp);
+    const response = await fetch(stateURL);
+    const visible = await response.json();
+    assert.equal(visible.locale, 'te');
+    assert.equal(visible.pings[0].otp, '');
+    assert.equal(visible.pings[0].clientPingId, '');
+    visible.pings[0].isResolved = true;
+    visible.pings[0].hubStatus = 'COLLECTED';
+    await fetch(stateURL, { method: 'PUT', headers: {
+      ...json, 'if-match': response.headers.get('etag'),
+    }, body: JSON.stringify(visible) });
+    assert.equal((await (await fetch(stateURL)).json()).pings[0].isResolved, false);
+
+    const finder = { action: 'message', pingId, role: 'FINDER', key,
+      id: 'msg-23456789abcdefgh', body: 'It is at reception.' };
+    await action({ ...finder, key: 'wrong' }, 403);
+    await action(finder);
+    await action(finder);
+    const owner = { action: 'message', pingId, role: 'OWNER', id: 'msg-abcdefgh23456789', body: 'Thanks!' };
+    const reply = await action(owner);
+    assert.deepEqual(reply.state.messages.map((message) => message.body), ['It is at reception.', 'Thanks!']);
+    let live = '';
+    while (!live.includes('data: 5\n')) live += (await reader.read()).value;
+
+    const position = { action: 'location-start', key, pingId,
+      lat: 45.25, lng: -71.5, accuracy: 12, capturedAt: Date.now() };
+    await action({ ...position, key: 'wrong' }, 403);
+    await action({ ...position, lat: 150 }, 400);
+    const sharing = await action(position);
+    assert.equal(sharing.state.pings[0].liveLocation.lat, position.lat);
+    while (!live.includes('data: location\n', live.indexOf('data: 5\n'))) {
+      live += (await reader.read()).value;
+    }
+    const moved = await action({ ...position, action: 'location-update', shareId: sharing.shareId, lat: 45.35 });
+    assert.equal(moved.state.pings[0].liveLocation.lat, 45.35);
+    const locationDatabase = new DatabaseSync(databasePath);
+    try {
+      const stored = JSON.parse(locationDatabase.prepare('SELECT state FROM workspace').get().state);
+      assert.equal(stored.pings[0].liveLocation, undefined);
+      assert.equal(stored.pings[0].lat, null);
+    } finally {
+      locationDatabase.close();
+    }
+    const stop = { action: 'location-stop', pingId, key, shareId: sharing.shareId };
+    assert.equal((await action(stop)).state.pings[0].liveLocation, null);
+    await action({ ...position, action: 'location-update', shareId: sharing.shareId }, 410);
+    await action({ ...position, capturedAt: Date.now() });
+    await new Promise(resolve => setTimeout(resolve, 1_000));
+    assert.equal((await (await fetch(stateURL)).json()).pings[0].liveLocation, null);
+    await action({ ...position, capturedAt: Date.now() });
+
+    const verify = { action: 'verify', pingId, role: 'HUB', code: otp };
+    await action({ ...verify, code: '12345' }, 400);
+    const wrong = otp === '111111' ? '222222' : '111111';
+    await action({ ...verify, code: wrong }, 422);
+    const verified = await action(verify);
+    assert.equal(verified.state.pings[0].hubStatus, 'COLLECTED');
+    assert.equal(verified.state.pings[0].liveLocation, null);
+    assert.equal(verified.state.items[0].escrowState, 'released');
+    await action(verify, 409);
+    await action({ ...owner, id: 'msg-2345abcdefgh6789' }, 409);
+
+    const secondKey = 'cpid-abcdefgh23456789';
+    const second = await action({ ...submit, key: secondKey });
+    const secondVerify = { ...verify, pingId: second.pingId };
+    const wrongSecond = second.otp === '111111' ? '222222' : '111111';
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await action({ ...secondVerify, code: wrongSecond }, attempt === 5 ? 429 : 422);
+    }
+    await action({ ...secondVerify, code: second.otp }, 429);
+
+    const database = new DatabaseSync(databasePath);
+    try {
+      const raw = JSON.parse(database.prepare('SELECT state FROM workspace').get().state);
+      raw.pings.find(ping => ping.id === second.pingId).expiresAt = Date.now() - 1;
+      database.prepare('UPDATE workspace SET state = ?').run(JSON.stringify(raw));
+    } finally {
+      database.close();
+    }
+    await action({ ...secondVerify, code: second.otp }, 410);
+    await action({ action: 'renew', pingId: second.pingId, key: 'wrong' }, 403);
+    const renewed = await action({ action: 'renew', pingId: second.pingId, key: secondKey });
+    assert.ok(renewed.expiresAt > Date.now());
+  } finally {
+    streamSignal.abort();
+    server.kill();
+    await exit;
+    await unlink(databasePath).catch(() => {});
+    await rmdir(directory).catch(() => {});
+  }
+});

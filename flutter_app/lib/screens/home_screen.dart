@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
+import '../widgets/recovery_qr.dart';
 import '../widgets/app_icons.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -22,134 +22,49 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedCount = store.pings.where((p) => p.isResolved).length;
-
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
       children: [
-        GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                borderRadius: 99,
-                tintOpacity: 0.14,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.shield_outlined, size: 13, color: AppPalette.ice300),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.tr('hero_badge').toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppPalette.ice100,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                l10n.tr('hero_title'),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppPalette.ice50,
-                  height: 1.15,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.tr('hero_desc'),
-                style: const TextStyle(fontSize: 12, color: AppPalette.ice100),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => onNavigateTab(1),
-                      child: GlassCard(
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        borderRadius: 16,
-                        tintColor: AppPalette.crimson500,
-                        tintOpacity: 0.45,
-                        borderColor: AppPalette.rose200,
-                        borderOpacity: 0.5,
-                        child: Center(
-                          child: Text(
-                            l10n.tr('my_items'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppPalette.blush50,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => onNavigateTab(2),
-                      child: GlassCard(
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        borderRadius: 16,
-                        tintColor: AppPalette.blue400,
-                        tintOpacity: 0.25,
-                        child: Center(
-                          child: Text(
-                            l10n.tr('print_qr'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppPalette.ice50,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.only(top: 12),
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: AppPalette.ice300.withValues(alpha: 0.2)),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _StatCell(value: '≤ 15s', label: 'Scan'),
-                    _StatCell(value: '0 PII', label: 'Exposed'),
-                    _StatCell(value: '${store.items.length}/$resolvedCount', label: 'Tags'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            l10n.tr('live_tags').toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppPalette.ice300,
-              letterSpacing: 0.8,
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppPalette.deepCobalt, AppPalette.cobalt],
             ),
           ),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l10n.tr('live_tags'),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    )),
+            const SizedBox(height: 14),
+            Wrap(spacing: 10, runSpacing: 8, children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppPalette.coral,
+                    foregroundColor: AppPalette.ink),
+                onPressed: () => onNavigateTab(1),
+                icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                label: Text(l10n.tr('my_items')),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white70)),
+                onPressed: () => onNavigateTab(2),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: Text(l10n.tr('print_qr')),
+              ),
+            ]),
+          ]),
         ),
+        const SizedBox(height: 22),
+        if (store.items.isEmpty) Text(l10n.tr('empty_tags')),
         ...store.items.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -160,18 +75,9 @@ class HomeScreen extends StatelessWidget {
                 borderRadius: 20,
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: QrImageView(
-                        data: '${store.baseDomain}/${item.qrSlug}',
-                        size: 42,
-                        errorCorrectionLevel: QrErrorCorrectLevel.H,
-                        padding: EdgeInsets.zero,
-                      ),
+                    RecoveryQr(
+                      data: store.itemQr(item.qrSlug),
+                      size: 58,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -185,13 +91,14 @@ class HomeScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppPalette.ice50,
+                              color: AppPalette.ink,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '/s/${item.qrSlug} · ${item.bountyLabel}',
-                            style: const TextStyle(fontSize: 11, color: AppPalette.ice300),
+                            style: const TextStyle(
+                                fontSize: 11, color: AppPalette.subtleInk),
                           ),
                         ],
                       ),
@@ -205,29 +112,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _StatCell extends StatelessWidget {
-  const _StatCell({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: AppPalette.ice50,
-          ),
-        ),
-        Text(label, style: const TextStyle(fontSize: 10, color: AppPalette.ice300)),
       ],
     );
   }
@@ -250,11 +134,13 @@ class _StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isLost
-            ? AppPalette.crimson600.withValues(alpha: 0.65)
-            : AppPalette.navy800.withValues(alpha: 0.6),
+            ? AppPalette.copper500.withValues(alpha: 0.12)
+            : AppPalette.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
-          color: isLost ? AppPalette.rose200 : AppPalette.ice300.withValues(alpha: 0.4),
+          color: isLost
+              ? AppPalette.amber200
+              : AppPalette.subtleInk.withValues(alpha: 0.4),
         ),
       ),
       child: Text(
@@ -262,7 +148,7 @@ class _StatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
-          color: isLost ? AppPalette.blush50 : AppPalette.ice50,
+          color: isLost ? AppPalette.copper800 : AppPalette.ink,
         ),
       ),
     );

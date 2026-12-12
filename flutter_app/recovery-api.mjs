@@ -1,0 +1,342 @@
+import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+
+export function createRecoveryApi(readState, saveState, locationLease = 25_000) {
+  function reply(res, status, body, headers = {}) {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
+    res.end(JSON.stringify(body));
+  }
+
+  const listeners = new Set();
+  const liveLocations = new Map();
+
+  const locationDuration = 15 * 60_000;
+  const codeLifetime = 30 * 60_000;
+  const lockout = 5 * 60_000;
+  const cleanText = (value, length) => typeof value === 'string'
+    ? value.trim().replace(/https?:\/\/\S+/gi, '[link removed]').slice(0, length) : '';
+
+  class RequestError extends Error {
+    constructor(status, message) {
+      super(message);
+      this.status = status;
+    }
+  }
+
+  function publicState(state, access) {
+    if (access.kind === 'finder') {
+      const item = state?.items.find(item => item.qrSlug === access.slug);
+      const pings = item && access.key ? state.pings.filter(
+        ping => ping.itemId === item.id && ping.clientPingId === access.key,
+      ) : [];
+      const ids = new Set(pings.map(ping => ping.id));
+      state = {
+        locale: 'en', items: item ? [{
+          id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
+          status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
+          escrowState: 'none',
+        }] : [],
+        pings, messages: state?.messages.filter(message => ids.has(message.pingId)) ?? [],
+        landmarks: [],
+      };
+    }
+    if (state == null) return null;
+    return {
+      ...state,
+      offlineQueue: [],
+      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, ...ping }) => {
+        const share = liveLocations.get(ping.id);
+        const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
+        return { ...ping, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
+      }),
+    };
+  }
+
+  function save(state, revision) {
+    if (saveState.run(JSON.stringify(state), revision).changes !== 1) {
+      throw new RequestError(412, 'Workspace changed since it was loaded');
+    }
+    const openPings = new Set(state.pings.filter(ping => !ping.isResolved && !ping.blocked).map(ping => ping.id));
+    for (const pingId of liveLocations.keys()) {
+      if (!openPings.has(pingId)) removeLocation(pingId);
+    }
+    publish(revision + 1);
+  }
+
+  function publish(revision) {
+    for (const stream of listeners) stream.write(`data: ${revision}\n\n`);
+  }
+
+  function publishLocation() {
+    publish('location');
+  }
+
+  function removeLocation(pingId) {
+    const share = liveLocations.get(pingId);
+    if (!share) return false;
+    clearTimeout(share.timer);
+    liveLocations.delete(pingId);
+    return true;
+  }
+
+  function locationAction(res, state, revision, ping, input, now, access) {
+    if (!input.key || input.key !== ping.clientPingId) {
+      throw new RequestError(403, 'Finder session expired.');
+    }
+    const current = liveLocations.get(ping.id);
+    if (input.action === 'location-stop') {
+      if (current?.id === input.shareId && removeLocation(ping.id)) publishLocation();
+      return reply(res, 200, { state: publicState(state, access) }, { ETag: `"${revision}"` });
+    }
+    if (ping.isResolved || ping.blocked) throw new RequestError(409, 'This handoff is closed.');
+    const starting = input.action === 'location-start';
+    if (!starting && (!current || current.id !== input.shareId || current.expiresAt <= now)) {
+      throw new RequestError(410, 'Live location sharing has ended.');
+    }
+    const { lat, lng, accuracy, capturedAt } = input;
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180 ||
+        !Number.isFinite(accuracy) || accuracy < 0 || !Number.isSafeInteger(capturedAt) ||
+        capturedAt > now + 30_000 || capturedAt < now - 60_000) {
+      throw new RequestError(400, 'A recent location fix is required.');
+    }
+    if (starting) removeLocation(ping.id);
+    const share = starting ? { id: randomUUID(), endsAt: now + locationDuration } : current;
+    clearTimeout(share.timer);
+    share.expiresAt = Math.min(share.endsAt, now + locationLease);
+    share.point = { lat, lng, accuracy, capturedAt: Math.min(capturedAt, now), expiresAt: share.expiresAt };
+    share.timer = setTimeout(() => {
+      if (liveLocations.get(ping.id) === share && removeLocation(ping.id)) publishLocation();
+    }, share.expiresAt - now);
+    liveLocations.set(ping.id, share);
+    publishLocation();
+    return reply(res, 200, { shareId: share.id, endsAt: share.endsAt, state: publicState(state, access) }, {
+      ETag: `"${revision}"`,
+    });
+  }
+
+  function subscribe(res) {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-store',
+      Connection: 'keep-alive',
+    });
+    res.write(`data: ${readState.get().revision}\n\n`);
+    res.write('data: location\n\n');
+    listeners.add(res);
+    const heartbeat = setInterval(() => res.write(': keepalive\n\n'), 20_000);
+    res.on('close', () => {
+      clearInterval(heartbeat);
+      listeners.delete(res);
+    });
+  }
+
+  async function readJson(req) {
+    if (req.headers.origin && req.headers.origin !== req.origin) {
+      throw new RequestError(403, 'Invalid origin');
+    }
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+      throw new RequestError(415, 'Expected JSON');
+    }
+
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      size += chunk.length;
+      if (size > 2_000_000) {
+        req.resume();
+        throw new RequestError(413, 'Workspace is too large');
+      }
+      chunks.push(chunk);
+    }
+    try {
+      const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error();
+      return result;
+    } catch {
+      throw new RequestError(400, 'Invalid JSON');
+    }
+  }
+
+  async function updateState(req, res) {
+    const match = /^(?:W\/)?"(\d+)"$/.exec((req.headers['x-workspace-revision'] ?? req.headers['if-match'] ?? '').trim());
+    if (!match) throw new RequestError(428, 'State revision required');
+    const next = await readJson(req);
+    const lists = ['items', 'pings', 'messages', 'offlineQueue', 'landmarks'];
+    if (!['en', 'hi', 'ta', 'es', 'te', 'kn', 'ml'].includes(next.locale) ||
+        !lists.every((key) => Array.isArray(next[key]) && next[key].every(
+          (entry) => entry && typeof entry === 'object' &&
+            (key === 'offlineQueue' || typeof entry.id === 'string')))) {
+      throw new RequestError(400, 'Invalid workspace');
+    }
+
+    const { revision, state: raw } = readState.get();
+    if (Number(match[1]) !== revision) throw new RequestError(412, 'Workspace changed since it was loaded');
+    const current = JSON.parse(raw);
+    if (current != null) {
+      const updates = new Map(next.pings.map(ping => [ping.id, ping]));
+      const items = new Set(next.items.map(item => item.id));
+      next.pings = current.pings.filter(ping => items.has(ping.itemId)).map(ping => {
+        const update = updates.get(ping.id);
+        if (!update) return ping;
+        const hubStatus = !ping.isResolved && ['HELD', 'ABANDONED'].includes(update.hubStatus)
+          ? update.hubStatus : ping.hubStatus;
+        return {
+          ...ping, hubStatus,
+          blocked: ping.blocked || update.blocked === true,
+          isResolved: ping.isResolved || hubStatus === 'ABANDONED',
+        };
+      });
+      const pings = new Set(next.pings.map(ping => ping.id));
+      next.messages = current.messages.filter(message => pings.has(message.pingId));
+    } else {
+      next.pings = next.pings.map(ping => ({
+        ...ping, otp: String(randomInt(100000, 1000000)), expiresAt: Date.now() + codeLifetime,
+        clientPingId: '',
+      }));
+    }
+    next.offlineQueue = [];
+    save(next, revision);
+    reply(res, 200, { saved: true }, { ETag: `"${revision + 1}"` });
+  }
+
+  async function act(req, res, access) {
+    const input = await readJson(req);
+    const { revision, state: raw } = readState.get();
+    const state = JSON.parse(raw);
+    if (!state) throw new RequestError(503, 'Workspace is starting. Try again.');
+    let result = {};
+    let changed = true;
+    const now = Date.now();
+    if (access.kind === 'finder') {
+      const actions = ['submit', 'resume', 'renew', 'message', 'location-start', 'location-update', 'location-stop'];
+      if (!access.key || !actions.includes(input.action) || input.key !== access.key ||
+          (input.role != null && input.role !== 'FINDER') ||
+          (input.slug != null && input.slug !== access.slug)) {
+        throw new RequestError(403, 'This action requires an authorized session.');
+      }
+      if (input.pingId != null && !state.pings.some(ping =>
+        ping.id === input.pingId && ping.clientPingId === access.key &&
+        state.items.some(item => item.id === ping.itemId && item.qrSlug === access.slug))) {
+        throw new RequestError(404, 'Handoff not found.');
+      }
+    }
+    if (input.action === 'submit' || input.action === 'resume') {
+      const item = state.items.find(item => item.qrSlug === input.slug &&
+        (access.kind !== 'finder' || item.qrSlug === access.slug));
+      if (!item) throw new RequestError(404, 'Item tag not found.');
+      if (!/^cpid-[a-z0-9]{16}$/.test(input.key ?? '')) throw new RequestError(400, 'Invalid finder session.');
+      let ping = state.pings.find(p => p.itemId === item.id && p.clientPingId === input.key);
+      if (!ping) {
+        if (access.kind === 'finder' && state.pings.filter(p => p.itemId === item.id &&
+            now - Date.parse(p.createdAt) < 3600000).length >= 30) {
+          throw new RequestError(429, 'Too many reports for this tag. Try again later.');
+        }
+        if (input.action === 'resume') throw new RequestError(404, 'Finder session not found.');
+        ping = {
+          id: randomUUID(), itemId: item.id, clientPingId: input.key,
+          otp: String(randomInt(100000, 1000000)), expiresAt: now + codeLifetime,
+          createdAt: new Date(now).toISOString(), isResolved: false, hubStatus: 'NONE',
+          lat: Number.isFinite(input.lat) && Math.abs(input.lat) <= 90 ? input.lat : null,
+          lng: Number.isFinite(input.lng) && Math.abs(input.lng) <= 180 ? input.lng : null,
+          accuracyM: Number.isSafeInteger(input.accuracyM) && input.accuracyM >= 0 ? input.accuracyM : null,
+          landmarkName: state.landmarks.find(l => l.name === input.landmark)?.name ?? null,
+          note: cleanText(input.note, 280),
+        };
+        state.pings.unshift(ping);
+        item.status = 'foundPending';
+      } else {
+        changed = false;
+      }
+      result = { pingId: ping.id, otp: ping.otp, expiresAt: ping.expiresAt };
+    } else {
+      const ping = state.pings.find(p => p.id === input.pingId);
+      if (!ping) throw new RequestError(404, 'Handoff not found.');
+      if (['location-start', 'location-update', 'location-stop'].includes(input.action)) {
+        return locationAction(res, state, revision, ping, input, now, access);
+      }
+      if (input.action === 'message') {
+        if (ping.blocked || ping.isResolved) throw new RequestError(409, 'This conversation is closed.');
+        if (input.role !== 'OWNER' && (input.role !== 'FINDER' || !input.key || ping.clientPingId !== input.key)) {
+          throw new RequestError(403, 'Finder session expired.');
+        }
+        const body = cleanText(input.body, 1000);
+        if (!body) throw new RequestError(400, 'Enter a message.');
+        const id = input.id;
+        if (typeof id !== 'string' || !/^msg-[a-z0-9]{16}$/.test(id)) {
+          throw new RequestError(400, 'Invalid message ID.');
+        }
+        if (state.messages.some(message => message.id === id)) {
+          changed = false;
+        } else {
+          state.messages.push({ id, pingId: ping.id, senderRole: input.role, body,
+            createdAt: new Date(now).toISOString() });
+        }
+      } else if (input.action === 'verify') {
+        if (!['OWNER', 'HUB'].includes(input.role)) throw new RequestError(400, 'Invalid verifier.');
+        if (ping.isResolved) throw new RequestError(409, 'This handoff is already closed.');
+        if (typeof input.code !== 'string' || !/^\d{6}$/.test(input.code)) {
+          throw new RequestError(400, 'Enter the six-digit code.');
+        }
+        const expiresAt = ping.expiresAt ?? Date.parse(ping.createdAt) + codeLifetime;
+        if (!Number.isFinite(expiresAt) || now >= expiresAt) {
+          throw new RequestError(410, 'Code expired. Ask the finder for a new code.');
+        }
+        if (now < (ping.lockedUntil ?? 0)) throw new RequestError(429, 'Too many attempts. Try again in five minutes.');
+        if (!/^\d{6}$/.test(ping.otp ?? '') ||
+            !timingSafeEqual(Buffer.from(ping.otp), Buffer.from(input.code))) {
+          ping.failures = (ping.failures ?? 0) + 1;
+          if (ping.failures >= 5) {
+            ping.lockedUntil = now + lockout;
+            ping.failures = 0;
+          }
+          save(state, revision);
+          throw new RequestError(ping.lockedUntil > now ? 429 : 422,
+            ping.lockedUntil > now ? 'Too many attempts. Try again in five minutes.' : 'Incorrect code.');
+        }
+        ping.isResolved = true;
+        if (input.role === 'HUB') ping.hubStatus = 'COLLECTED';
+        const item = state.items.find(item => item.id === ping.itemId);
+        if (item) {
+          item.status = 'safe';
+          if (item.escrowState === 'locked') item.escrowState = 'released';
+        }
+      } else if (input.action === 'renew') {
+        if (!input.key || ping.clientPingId !== input.key) throw new RequestError(403, 'Finder session expired.');
+        if (ping.isResolved) throw new RequestError(409, 'This handoff is already closed.');
+        if (now < ping.expiresAt) throw new RequestError(409, 'The current code is still valid.');
+        ping.otp = String(randomInt(100000, 1000000));
+        ping.expiresAt = now + codeLifetime;
+        result = { otp: ping.otp, expiresAt: ping.expiresAt };
+      } else {
+        throw new RequestError(400, 'Unknown action.');
+      }
+    }
+    if (changed) save(state, revision);
+    reply(res, 200, { ...result, state: publicState(state, access) }, { ETag: `"${revision + Number(changed)}"` });
+  }
+
+  async function handleApi(req, res, pathname, access = { kind: 'owner' }) {
+    try {
+      if (pathname === '/api/health' && req.method === 'GET') {
+        readState.get();
+        return reply(res, 200, { status: 'ok' });
+      }
+      if (pathname === '/api/events' && req.method === 'GET') return subscribe(res);
+      if (pathname === '/api/actions' && req.method === 'POST') return await act(req, res, access);
+      if (pathname === '/api/state') {
+        if (req.method === 'PUT') {
+          if (access.kind === 'finder') throw new RequestError(403, 'Owner access required.');
+          return await updateState(req, res);
+        }
+        if (req.method !== 'GET') return reply(res, 405, { error: 'Use GET or PUT' });
+        const { revision, state } = readState.get();
+        return reply(res, 200, publicState(JSON.parse(state), access), { ETag: `"${revision}"` });
+      }
+      reply(res, 404, { error: 'Not found' });
+    } catch (error) {
+      if (error instanceof RequestError) return reply(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+
+  return handleApi;
+}

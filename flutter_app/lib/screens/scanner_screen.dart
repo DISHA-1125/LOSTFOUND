@@ -4,7 +4,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../i18n/app_localizations.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
-import '../widgets/app_icons.dart';
 
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({
@@ -16,14 +15,17 @@ class ScannerScreen extends StatefulWidget {
 
   final SilentPingStore store;
   final AppLocalizations l10n;
-  final void Function(String slug) onOpenSlug;
+  final Future<void> Function(String slug) onOpenSlug;
 
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
 }
 
 class _ScannerScreenState extends State<ScannerScreen> {
-  final MobileScannerController _controller = MobileScannerController();
+  final MobileScannerController _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [BarcodeFormat.qrCode],
+  );
   final TextEditingController _slugCtrl = TextEditingController();
   bool _showStyle = false;
   bool _handled = false;
@@ -40,13 +42,72 @@ class _ScannerScreenState extends State<ScannerScreen> {
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
       if (raw == null) continue;
-      final slug = widget.store.parseSlugFromQr(raw);
-      if (slug != null) {
-        _handled = true;
-        widget.onOpenSlug(slug);
+      if (widget.store.parseSlugFromQr(raw) != null ||
+          raw.startsWith('silentping:handoff:')) {
+        _handleCode(raw);
         return;
       }
     }
+  }
+
+  Future<void> _handleCode(String input) async {
+    if (_handled) return;
+    _handled = true;
+    var resumeCamera = false;
+    try {
+      final raw = input.trim();
+      if (raw.startsWith('silentping:handoff:')) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(widget.l10n.tr('verify_handoff')),
+            content: Text(widget.l10n.tr('verify_hub_note')),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(widget.l10n.tr('cancel'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(widget.l10n.tr('verify'))),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        try {
+          await widget.store.verifyHandoffQrLive(raw);
+          if (mounted)
+            _showResult('Handoff verified. Item marked as collected.');
+        } on LiveActionError catch (error) {
+          if (mounted) _showResult(error.message);
+        }
+        return;
+      }
+
+      final slug = widget.store.parseSlugFromQr(raw);
+      if (slug == null) {
+        _showResult('Enter an item link, tag ID, or handoff QR payload.');
+        return;
+      }
+      if (_controller.value.isRunning) {
+        try {
+          await _controller.stop();
+          resumeCamera = true;
+        } catch (_) {
+          // The pasted link still works if the camera cannot stop cleanly.
+        }
+      }
+      if (!mounted) return;
+      await widget.onOpenSlug(slug);
+    } finally {
+      _handled = false;
+      if (mounted && resumeCamera)
+        await _controller.start().catchError((Object _) {});
+    }
+  }
+
+  void _showResult(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -66,13 +127,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
             GestureDetector(
               onTap: () => setState(() => _showStyle = !_showStyle),
               child: GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 borderRadius: 12,
                 child: Row(
                   children: [
-                    const Icon(Icons.tune, size: 15, color: AppPalette.ice300),
+                    const Icon(Icons.tune,
+                        size: 15, color: AppPalette.subtleInk),
                     const SizedBox(width: 5),
-                    Text(widget.l10n.tr('scanner_style'), style: const TextStyle(fontSize: 12)),
+                    Text(widget.l10n.tr('scanner_style'),
+                        style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ),
@@ -84,30 +148,29 @@ class _ScannerScreenState extends State<ScannerScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(s.scannerRadius),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: s.scannerBlur, sigmaY: s.scannerBlur),
+            filter:
+                ImageFilter.blur(sigmaX: s.scannerBlur, sigmaY: s.scannerBlur),
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: s.scannerTint.withValues(alpha: s.scannerOpacity),
                 borderRadius: BorderRadius.circular(s.scannerRadius),
                 border: Border.all(color: s.scannerTint, width: 1),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromRGBO(0, 0, 0, 0.18),
-                    blurRadius: 32,
-                    offset: Offset(0, 8),
-                  ),
-                ],
               ),
               child: Column(
                 children: [
-                  AspectRatio(
-                    aspectRatio: 1,
+                  SizedBox(
+                    height: 300,
+                    width: double.infinity,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: MobileScanner(
                         controller: _controller,
                         onDetect: _onDetect,
+                        errorBuilder: (context, error, child) => Center(
+                          child: Text(widget.l10n.tr('camera_unavailable'),
+                              textAlign: TextAlign.center),
+                        ),
                       ),
                     ),
                   ),
@@ -117,23 +180,17 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       Expanded(
                         child: TextField(
                           controller: _slugCtrl,
-                          decoration: const InputDecoration(
-                            hintText: 'Slug (a8f3k9)',
+                          onSubmitted: _handleCode,
+                          decoration: InputDecoration(
+                            hintText: widget.l10n.tr('paste_code'),
                             isDense: true,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: AppPalette.ice50),
-                        onPressed: () {
-                          final slug = s.parseSlugFromQr(_slugCtrl.text);
-                          if (slug != null) widget.onOpenSlug(slug);
-                        },
-                        child: const AppVectorIcon.chevronRight(
-                          size: 18,
-                          color: AppPalette.navy900,
-                        ),
+                        onPressed: () => _handleCode(_slugCtrl.text),
+                        child: Text(widget.l10n.tr('open')),
                       ),
                     ],
                   ),
@@ -151,10 +208,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Scanner Glass', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text(widget.l10n.tr('scanner_style'),
+                        style: TextStyle(fontWeight: FontWeight.w600)),
                     TextButton(
                       onPressed: s.resetScannerStyle,
-                      child: const Text('Reset'),
+                      child: Text(widget.l10n.tr('reset')),
                     ),
                   ],
                 ),
@@ -162,9 +220,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   spacing: 8,
                   children: [
                     AppPalette.scannerDefaultTeal,
-                    AppPalette.blue600,
-                    AppPalette.crimson500,
-                    AppPalette.ice100,
+                    AppPalette.pine600,
+                    AppPalette.copper500,
+                    AppPalette.muted,
                   ]
                       .map(
                         (c) => GestureDetector(

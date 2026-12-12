@@ -1,21 +1,213 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
 import '../theme/app_palette.dart';
 
+typedef HandoffCode = ({String pingId, String otp, DateTime? expiresAt});
+
+class LiveActionError implements Exception {
+  const LiveActionError(this.message);
+  final String message;
+}
+
 class SilentPingStore extends ChangeNotifier {
   static const String _slugAlphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
   static const String _storageKey = 'silent_ping_flutter_state_v1';
+  static const String _languageKey = 'silent_ping_language';
   final Random _rng = Random.secure();
 
   AppLocale locale = AppLocale.en;
   bool isOnline = true;
   bool largeText = false;
   bool highContrast = false;
-  String baseDomain = 'https://silentping.app/s';
+  static const _tagOrigin = String.fromEnvironment(
+    'TAG_ORIGIN',
+    defaultValue: 'https://silentping.app',
+  );
+  static const _useBackend = bool.fromEnvironment('LOCAL_BACKEND');
+  Uri? get _endpoint =>
+      kIsWeb && _useBackend ? Uri.base.resolve('/api/state') : null;
+  String? _revision;
+  String? syncError;
+  Future<void> _writes = Future<void>.value();
+  http.Client? _events;
+  bool _disposed = false;
+  bool _refreshQueued = false;
+  bool _locationRefresh = false;
+  int _generation = 0;
+  bool get hasBackend => _endpoint != null;
+  static const _publicBackend = bool.fromEnvironment('PUBLIC_BACKEND');
+  late final String? publicFinderTag =
+      kIsWeb && _publicBackend && Uri.base.path.startsWith('/s/')
+          ? parseSlugFromQr(Uri.base.path)
+          : null;
+  String? _finderKey;
+
+  Map<String, String> get _requestHeaders => {
+        if (publicFinderTag case final slug?) 'x-finder-tag': slug,
+        if (publicFinderTag != null && _finderKey != null)
+          'x-finder-key': _finderKey!,
+      };
+
+  String itemQr(String slug) {
+    final origin = kIsWeb ? Uri.base.origin : _tagOrigin;
+    return Uri.parse(origin).replace(pathSegments: ['s', slug]).toString();
+  }
+
+  String handoffQr(PingRecord ping) =>
+      'silentping:handoff:${ping.id}:${ping.otp}';
+
+  bool verifyHandoffQr(String raw) {
+    final match = _parseHandoffQr(raw);
+    return match != null &&
+        verifyHandoffOtp(match[1]!, match[2]!, verifiedBy: 'HUB');
+  }
+
+  RegExpMatch? _parseHandoffQr(String raw) =>
+      RegExp(r'^silentping:handoff:([a-zA-Z0-9_-]+):([0-9]{6})$')
+          .firstMatch(raw.trim());
+
+  Future<void> verifyHandoffQrLive(String raw) async {
+    final match = _parseHandoffQr(raw);
+    if (match == null) throw const LiveActionError('Invalid handoff QR code.');
+    await verifyHandoff(match[1]!, match[2]!, verifiedBy: 'HUB');
+  }
+
+  Future<void> verifyHandoff(String pingId, String code,
+      {String verifiedBy = 'OWNER'}) async {
+    if (hasBackend) {
+      await _action({
+        'action': 'verify',
+        'pingId': pingId,
+        'code': code.trim(),
+        'role': verifiedBy
+      });
+    } else if (!verifyHandoffOtp(pingId, code, verifiedBy: verifiedBy)) {
+      throw const LiveActionError('Incorrect code or handoff already closed.');
+    }
+  }
+
+  Future<void> sendLiveMessage(String pingId, String role, String body,
+      {String? finderKey}) async {
+    if (body.trim().isEmpty) return;
+    if (hasBackend) {
+      await _action({
+        'action': 'message',
+        'pingId': pingId,
+        'role': role,
+        'body': body,
+        'key': finderKey,
+        'id': 'msg-${generateSlug(16)}',
+      });
+    } else {
+      sendMessage(pingId, role, body);
+    }
+  }
+
+  Future<HandoffCode?> submitLivePing(QueuedPing ping) async {
+    if (hasBackend && isOnline) {
+      final data = await _action({
+        'action': 'submit',
+        'slug': ping.qrSlug,
+        'key': ping.clientPingId,
+        'lat': ping.lat,
+        'lng': ping.lng,
+        'accuracyM': ping.accuracyM,
+        'landmark': ping.landmarkName,
+        'note': ping.note,
+      });
+      return (
+        pingId: data['pingId'] as String,
+        otp: data['otp'] as String,
+        expiresAt:
+            DateTime.fromMillisecondsSinceEpoch(data['expiresAt'] as int),
+      );
+    }
+    final local = submitFinderPing(
+      qrSlug: ping.qrSlug,
+      clientPingId: ping.clientPingId,
+      lat: ping.lat,
+      lng: ping.lng,
+      accuracyM: ping.accuracyM,
+      landmarkName: ping.landmarkName,
+      note: ping.note,
+      photoPath: ping.photoPath,
+    );
+    return local == null
+        ? null
+        : (pingId: local.id, otp: local.otp, expiresAt: null);
+  }
+
+  Future<HandoffCode> renewHandoff(String pingId, String key) async {
+    final data =
+        await _action({'action': 'renew', 'pingId': pingId, 'key': key});
+    return (
+      pingId: pingId,
+      otp: data['otp'] as String,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(data['expiresAt'] as int)
+    );
+  }
+
+  Future<String?> readFinderSession(String slug) async {
+    if (!hasBackend) return null;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('silent_ping_finder_$slug');
+  }
+
+  Future<void> rememberFinderSession(String slug, String key) async {
+    if (!hasBackend) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('silent_ping_finder_$slug', key);
+  }
+
+  Future<HandoffCode> resumeFinderSession(String slug, String key) async {
+    final data = await _action({'action': 'resume', 'slug': slug, 'key': key});
+    return (
+      pingId: data['pingId'] as String,
+      otp: data['otp'] as String,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(data['expiresAt'] as int),
+    );
+  }
+
+  Future<({String id, DateTime endsAt})> shareLocation({
+    required String pingId,
+    required String key,
+    String? shareId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required DateTime capturedAt,
+  }) async {
+    final response = await _action({
+      'action': shareId == null ? 'location-start' : 'location-update',
+      'pingId': pingId,
+      'key': key,
+      'shareId': shareId,
+      'lat': latitude,
+      'lng': longitude,
+      'accuracy': accuracy,
+      'capturedAt': capturedAt.millisecondsSinceEpoch,
+    });
+    return (
+      id: response['shareId'] as String,
+      endsAt: DateTime.fromMillisecondsSinceEpoch(response['endsAt'] as int)
+    );
+  }
+
+  Future<void> stopLocation(String pingId, String key, String shareId) async {
+    await _action({
+      'action': 'location-stop',
+      'pingId': pingId,
+      'key': key,
+      'shareId': shareId
+    }, allowOffline: true);
+  }
 
   // Customizable scanner glassmorphism (rgba(64, 176, 172, 0.22), blur 40, radius 23)
   Color scannerTint = AppPalette.scannerDefaultTeal;
@@ -128,62 +320,249 @@ class SilentPingStore extends ChangeNotifier {
   List<QueuedPing> offlineQueue = [];
 
   Future<void> loadFromDisk() async {
+    if (_publicBackend && kIsWeb) {
+      items = [];
+      pings = [];
+      messages = [];
+      landmarks = [];
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_storageKey);
-      if (raw == null) return;
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      if (map['locale'] is String) {
-        locale = AppLocale.values.byName(map['locale'] as String);
-      }
-      if (map['items'] is List) {
-        items = (map['items'] as List)
-            .map((e) => TrackedItem.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      if (map['pings'] is List) {
-        pings = (map['pings'] as List)
-            .map((e) => PingRecord.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      if (map['messages'] is List) {
-        messages = (map['messages'] as List)
-            .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      if (map['offlineQueue'] is List) {
-        offlineQueue = (map['offlineQueue'] as List)
-            .map((e) => QueuedPing.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      if (map['landmarks'] is List) {
-        landmarks = (map['landmarks'] as List)
-            .map((e) => Landmark.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      notifyListeners();
+      if (raw != null && !_publicBackend)
+        _restore(jsonDecode(raw) as Map<String, dynamic>);
+      if (publicFinderTag case final slug?)
+        _finderKey = await readFinderSession(slug);
+      final language = prefs.getString(_languageKey);
+      locale = AppLocale.values
+              .where((value) => value.name == language)
+              .firstOrNull ??
+          locale;
     } catch (_) {
-      // Fall back to seeded demo data
+      // Seed data is available when the device cache cannot be read.
+    }
+    final endpoint = _endpoint;
+    if (endpoint != null) {
+      try {
+        final response = await http
+            .get(endpoint, headers: _requestHeaders)
+            .timeout(const Duration(seconds: 5));
+        if (response.statusCode != 200 || response.headers['etag'] == null) {
+          throw StateError('Invalid backend response');
+        }
+        final state = jsonDecode(response.body);
+        if (state != null) {
+          await _acceptRemote((state as Map).cast<String, dynamic>());
+        }
+        _revision = response.headers['etag'];
+        syncError = null;
+        if (state == null) await _persist();
+      } catch (_) {
+        syncError = 'Backend unavailable. Working from saved browser data.';
+      }
+      if (!_disposed) unawaited(_listenForChanges(endpoint));
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _acceptRemote(Map<String, dynamic> state) async {
+    final merged = {
+      ...state,
+      'locale': locale.name,
+      'offlineQueue': offlineQueue.map((ping) => ping.toJson()).toList()
+    };
+    _restore(merged);
+    await _cache(jsonEncode(
+        {...merged, 'pings': pings.map((ping) => ping.toJson()).toList()}));
+  }
+
+  Future<Map<String, dynamic>> _action(Map<String, Object?> input,
+      {bool allowOffline = false}) {
+    if (!isOnline && !allowOffline)
+      return Future.error(const LiveActionError('Reconnect to continue.'));
+    final generation = _generation;
+    final result = _writes.then((_) async {
+      if (publicFinderTag != null && input['action'] == 'submit')
+        _finderKey = input['key'] as String?;
+      http.Response response;
+      try {
+        response = await http
+            .post(
+              _endpoint!.resolve('/api/actions'),
+              headers: {..._requestHeaders, 'content-type': 'application/json'},
+              body: jsonEncode(input),
+            )
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {
+        throw const LiveActionError('Could not reach the backend. Try again.');
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 200) {
+        throw LiveActionError(
+            data['error'] as String? ?? 'The request failed.');
+      }
+      if (!_disposed && generation == _generation) {
+        _revision = response.headers['etag'];
+        await _acceptRemote(data['state'] as Map<String, dynamic>);
+        if (!_disposed) notifyListeners();
+      }
+      return data;
+    });
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<void> _listenForChanges(Uri endpoint) async {
+    while (!_disposed) {
+      final client = http.Client();
+      _events = client;
+      try {
+        final response = await client
+            .send(http.Request('GET', endpoint.resolve('/api/events'))
+              ..headers.addAll(_requestHeaders))
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          await for (final line in response.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
+            if (_disposed) break;
+            if (line == 'data: location') {
+              _refresh(location: true);
+            } else if (line.startsWith('data: ') &&
+                '"${line.substring(6)}"' != _revision) {
+              _refresh();
+            }
+          }
+        }
+      } catch (_) {
+        // The stream reconnects after an interruption.
+      } finally {
+        client.close();
+      }
+      if (!_disposed) await Future<void>.delayed(const Duration(seconds: 2));
     }
   }
 
-  Future<void> _persist() async {
+  void _refresh({bool location = false}) {
+    _locationRefresh |= location;
+    if (_refreshQueued) return;
+    _refreshQueued = true;
+    _writes = _writes.then((_) async {
+      _refreshQueued = false;
+      final force = _locationRefresh;
+      _locationRefresh = false;
+      if (_disposed) return;
+      final generation = _generation;
+      try {
+        final response = await http
+            .get(_endpoint!, headers: _requestHeaders)
+            .timeout(const Duration(seconds: 5));
+        if (_disposed ||
+            generation != _generation ||
+            response.statusCode != 200 ||
+            (!force && response.headers['etag'] == _revision)) return;
+        final state = jsonDecode(response.body);
+        if (state == null) return;
+        _revision = response.headers['etag'];
+        await _acceptRemote((state as Map).cast<String, dynamic>());
+        if (!_disposed) notifyListeners();
+      } catch (_) {
+        // Retry when the server next publishes a revision or reconnects.
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _events?.close();
+    super.dispose();
+  }
+
+  void _restore(Map<String, dynamic> map) {
+    if (map['locale'] is String) {
+      locale = AppLocale.values.byName(map['locale'] as String);
+    }
+    if (map['items'] is List) {
+      items = (map['items'] as List)
+          .map((e) => TrackedItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    if (map['pings'] is List) {
+      pings = (map['pings'] as List)
+          .map((e) => PingRecord.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    if (map['messages'] is List) {
+      messages = (map['messages'] as List)
+          .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    if (map['offlineQueue'] is List) {
+      offlineQueue = (map['offlineQueue'] as List)
+          .map((e) => QueuedPing.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    if (map['landmarks'] is List) {
+      landmarks = (map['landmarks'] as List)
+          .map((e) => Landmark.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+  }
+
+  Future<bool> _cache(String snapshot) async {
+    if (_publicBackend) return false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _storageKey,
-        jsonEncode({
-          'locale': locale.name,
-          'items': items.map((e) => e.toJson()).toList(),
-          'pings': pings.map((e) => e.toJson()).toList(),
-          'messages': messages.map((e) => e.toJson()).toList(),
-          'offlineQueue': offlineQueue.map((e) => e.toJson()).toList(),
-          'landmarks': landmarks.map((e) => e.toJson()).toList(),
-        }),
-      );
+      return await prefs.setString(_storageKey, snapshot);
     } catch (_) {
-      // Ignore persistence errors in tests
+      return false;
     }
+  }
+
+  Future<void> _persist() {
+    if (publicFinderTag != null) return Future<void>.value();
+    _generation++;
+    final snapshot = jsonEncode({
+      'locale': locale.name,
+      'items': items.map((e) => e.toJson()).toList(),
+      'pings': pings.map((e) => e.toJson()).toList(),
+      'messages': messages.map((e) => e.toJson()).toList(),
+      'offlineQueue': offlineQueue.map((e) => e.toJson()).toList(),
+      'landmarks': landmarks.map((e) => e.toJson()).toList(),
+    });
+    _writes = _writes.then((_) async {
+      final endpoint = _endpoint;
+      final cached = await _cache(snapshot);
+      if (endpoint == null || _revision == null) return;
+      try {
+        final response = await http
+            .put(endpoint,
+                headers: {
+                  'content-type': 'application/json',
+                  'x-workspace-revision': _revision!,
+                },
+                body: snapshot)
+            .timeout(const Duration(seconds: 5));
+        if (response.statusCode == 412) {
+          _revision = null;
+          syncError =
+              'Another tab saved newer changes. Reload to open the backend copy.';
+        } else if (response.statusCode == 200 &&
+            response.headers['etag'] != null) {
+          _revision = response.headers['etag'];
+          syncError = null;
+        } else {
+          throw StateError('Backend rejected save');
+        }
+      } catch (_) {
+        syncError = cached
+            ? 'Backend save failed. Changes are saved in this browser.'
+            : 'Backend save failed. Changes are only in memory.';
+      }
+      if (!_disposed) notifyListeners();
+    });
+    return _writes;
   }
 
   String generateSlug([int length = 6]) {
@@ -193,6 +572,14 @@ class SilentPingStore extends ChangeNotifier {
     ).join();
   }
 
+  String _newItemSlug() {
+    var slug = generateSlug();
+    while (findBySlug(slug) != null) {
+      slug = generateSlug();
+    }
+    return slug;
+  }
+
   String generateOtp6() => (100000 + _rng.nextInt(900000)).toString();
 
   int haversineMeters(double lat1, double lng1, double lat2, double lng2) {
@@ -200,14 +587,19 @@ class SilentPingStore extends ChangeNotifier {
     final dLat = (lat2 - lat1) * pi / 180;
     final dLng = (lng2 - lng1) * pi / 180;
     final a = sin(dLat / 2) * sin(dLat / 2) +
-        cos(lat1 * pi / 180) * cos(lat2 * pi / 180) * sin(dLng / 2) * sin(dLng / 2);
+        cos(lat1 * pi / 180) *
+            cos(lat2 * pi / 180) *
+            sin(dLng / 2) *
+            sin(dLng / 2);
     return (2 * r * atan2(sqrt(a), sqrt(1 - a))).round();
   }
 
   void setLocale(AppLocale next) {
     locale = next;
     notifyListeners();
-    _persist();
+    unawaited(SharedPreferences.getInstance().then<void>((prefs) async {
+      await prefs.setString(_languageKey, next.name);
+    }).catchError((Object _) {}));
   }
 
   void toggleLargeText() {
@@ -268,14 +660,16 @@ class SilentPingStore extends ChangeNotifier {
 
   String? parseSlugFromQr(String raw) {
     final trimmed = raw.trim();
-    final match = RegExp(r'/s/([a-zA-Z0-9_-]{3,32})(?:[/?#]|$)').firstMatch(trimmed);
-    if (match != null && match.group(1) != null) {
-      return match.group(1);
-    }
-    if (RegExp(r'^[a-zA-Z0-9_-]{4,16}$').hasMatch(trimmed)) {
-      return trimmed;
-    }
-    return null;
+    if (RegExp(r'^[a-zA-Z0-9_-]{4,16}$').hasMatch(trimmed)) return trimmed;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.hasScheme && uri.scheme != 'http' && uri.scheme != 'https'))
+      return null;
+    final path = uri.fragment.startsWith('/s/') && uri.path == '/'
+        ? Uri.tryParse(uri.fragment)?.path
+        : uri.path;
+    if (path == null) return null;
+    return RegExp(r'^/s/([a-zA-Z0-9_-]{3,32})/?$').firstMatch(path)?[1];
   }
 
   void addItem({
@@ -287,8 +681,8 @@ class SilentPingStore extends ChangeNotifier {
     items.insert(
       0,
       TrackedItem(
-        id: 'item-${DateTime.now().millisecondsSinceEpoch}',
-        qrSlug: generateSlug(),
+        id: 'item-${generateSlug(16)}',
+        qrSlug: _newItemSlug(),
         name: name.trim(),
         category: category,
         status: ItemStatus.safe,
@@ -301,14 +695,15 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void rotateSlug(TrackedItem item) {
-    item.qrSlug = generateSlug();
+    item.qrSlug = _newItemSlug();
     notifyListeners();
     _persist();
   }
 
   void deleteItem(String itemId) {
     items.removeWhere((i) => i.id == itemId);
-    final pingIds = pings.where((p) => p.itemId == itemId).map((p) => p.id).toSet();
+    final pingIds =
+        pings.where((p) => p.itemId == itemId).map((p) => p.id).toSet();
     pings.removeWhere((p) => p.itemId == itemId);
     messages.removeWhere((m) => pingIds.contains(m.pingId));
     notifyListeners();
@@ -389,9 +784,10 @@ class SilentPingStore extends ChangeNotifier {
       }
     }
 
-    final cleanNote = note.trim().replaceAll(RegExp(r'https?://\S+'), '[link removed]');
+    final cleanNote =
+        note.trim().replaceAll(RegExp(r'https?://\S+'), '[link removed]');
     final record = PingRecord(
-      id: 'ping-${DateTime.now().millisecondsSinceEpoch}',
+      id: 'ping-${generateSlug(16)}',
       itemId: item.id,
       clientPingId: clientPingId,
       otp: generateOtp6(),
@@ -408,7 +804,7 @@ class SilentPingStore extends ChangeNotifier {
     pings.insert(0, record);
     messages.add(
       ChatMessage(
-        id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+        id: 'msg-${generateSlug(16)}',
         pingId: record.id,
         senderRole: 'SYSTEM',
         body: 'Anonymous 48h relay started.',
@@ -422,6 +818,10 @@ class SilentPingStore extends ChangeNotifier {
 
   void flushOfflineQueue() {
     if (!isOnline || offlineQueue.isEmpty) return;
+    if (hasBackend) {
+      unawaited(_flushLiveQueue());
+      return;
+    }
     final pending = List<QueuedPing>.from(offlineQueue);
     offlineQueue.clear();
     for (final q in pending) {
@@ -443,14 +843,36 @@ class SilentPingStore extends ChangeNotifier {
     _persist();
   }
 
+  bool _flushing = false;
+
+  Future<void> _flushLiveQueue() async {
+    if (_flushing) return;
+    _flushing = true;
+    try {
+      for (final ping in List<QueuedPing>.of(offlineQueue)) {
+        if (!isOnline || _disposed) return;
+        await submitLivePing(ping);
+        offlineQueue
+            .removeWhere((entry) => entry.clientPingId == ping.clientPingId);
+        await _persist();
+      }
+    } on LiveActionError catch (error) {
+      syncError = error.message;
+    } finally {
+      _flushing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   void sendMessage(String pingId, String role, String body) {
     final ping = pings.where((p) => p.id == pingId).firstOrNull;
     if (ping != null && ping.blocked) return;
-    final clean = body.trim().replaceAll(RegExp(r'https?://\S+'), '[link removed]');
+    final clean =
+        body.trim().replaceAll(RegExp(r'https?://\S+'), '[link removed]');
     if (clean.isEmpty) return;
     messages.add(
       ChatMessage(
-        id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
+        id: 'msg-${generateSlug(16)}',
         pingId: pingId,
         senderRole: role,
         body: clean,
@@ -471,8 +893,9 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void updateHubStatus(String pingId, String status) {
+    if (status != 'HELD' && status != 'ABANDONED') return;
     final idx = pings.indexWhere((p) => p.id == pingId);
-    if (idx != -1) {
+    if (idx != -1 && !pings[idx].isResolved) {
       pings[idx].hubStatus = status;
       if (status != 'HELD') pings[idx].isResolved = true;
       notifyListeners();
@@ -494,11 +917,12 @@ class SilentPingStore extends ChangeNotifier {
     _persist();
   }
 
-  bool verifyHandoffOtp(String pingId, String otpInput, {String verifiedBy = 'OWNER'}) {
+  bool verifyHandoffOtp(String pingId, String otpInput,
+      {String verifiedBy = 'OWNER'}) {
     final idx = pings.indexWhere((p) => p.id == pingId);
     if (idx == -1) return false;
     final ping = pings[idx];
-    if (ping.otp != otpInput.trim()) return false;
+    if (ping.isResolved || ping.otp != otpInput.trim()) return false;
 
     ping.isResolved = true;
     if (verifiedBy == 'HUB') ping.hubStatus = 'COLLECTED';

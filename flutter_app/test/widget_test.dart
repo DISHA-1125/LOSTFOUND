@@ -1,18 +1,28 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silent_ping/main.dart';
 import 'package:silent_ping/models/silent_ping_models.dart';
 import 'package:silent_ping/state/silent_ping_store.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('SilentPingStore PRD state machines', () {
     test('parses slugs from full URLs and raw codes', () {
       final store = SilentPingStore();
-      expect(store.parseSlugFromQr('https://silentping.app/s/a8f3k9'), 'a8f3k9');
-      expect(store.parseSlugFromQr('http://192.168.1.5:5173/s/m4p9x2?src=qr'), 'm4p9x2');
+      expect(
+          store.parseSlugFromQr('https://silentping.app/s/a8f3k9'), 'a8f3k9');
+      expect(store.parseSlugFromQr('http://192.168.1.5:5173/s/m4p9x2?src=qr'),
+          'm4p9x2');
       expect(store.parseSlugFromQr('r7w2c5'), 'r7w2c5');
     });
 
-    test('queues offline pings and flushes on reconnect with OTP verification', () {
+    test('queues offline pings and flushes on reconnect with OTP verification',
+        () {
       final store = SilentPingStore();
       final item = store.findBySlug('a8f3k9')!;
       expect(item.status, ItemStatus.lost);
@@ -34,7 +44,8 @@ void main() {
       expect(store.offlineQueue.length, 0);
       expect(item.status, ItemStatus.foundPending);
 
-      final ping = store.pings.firstWhere((p) => p.clientPingId == 'cpid-offline-1');
+      final ping =
+          store.pings.firstWhere((p) => p.clientPingId == 'cpid-offline-1');
       expect(store.verifyHandoffOtp(ping.id, '000000'), false);
       expect(store.verifyHandoffOtp(ping.id, ping.otp), true);
       expect(item.status, ItemStatus.safe);
@@ -44,7 +55,106 @@ void main() {
 
   testWidgets('SilentPingApp renders mobile home shell', (tester) async {
     await tester.pumpWidget(const SilentPingApp());
+    await tester.pumpAndSettle();
     expect(find.text('Silent Ping'), findsOneWidget);
-    expect(find.text('Recover items in 15s.'), findsOneWidget);
+    expect(find.text('Item tags'), findsOneWidget);
+  });
+
+  test('finder item JSON does not require owner-only escrow state', () {
+    final item = TrackedItem.fromJson({
+      'id': 'test-item', 'qrSlug': 'test-tag', 'name': 'Test item',
+      'category': 'Other', 'status': 'safe', 'publicNote': '', 'bountyLabel': '',
+    });
+    expect(item.escrowState, EscrowState.none);
+  });
+
+  testWidgets('language picker applies Telugu and persists it locally',
+      (tester) async {
+    await tester.pumpWidget(const SilentPingApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Language'));
+    await tester.pumpAndSettle();
+    for (final name in ['தமிழ்', 'తెలుగు', 'ಕನ್ನಡ', 'മലയാളം']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    await tester.tap(find.text('తెలుగు'));
+    await tester.pumpAndSettle();
+    expect(find.text('వస్తువుల ట్యాగ్‌లు'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('silent_ping_language'), 'te');
+  });
+
+  test('item and handoff codes stay distinct and a handoff is single-use', () {
+    final store = SilentPingStore();
+    final ping = store.pings.single;
+    final item = store.items.singleWhere((item) => item.id == ping.itemId);
+    final handoff = store.handoffQr(ping);
+    expect(store.parseSlugFromQr(store.itemQr(item.qrSlug)), item.qrSlug);
+    expect(store.verifyHandoffQr(store.itemQr(item.qrSlug)), isFalse);
+    expect(store.parseSlugFromQr(handoff), isNull);
+    store.updateHubStatus(ping.id, 'COLLECTED');
+    expect(ping.isResolved, isFalse);
+    expect(store.verifyHandoffQr(handoff), isTrue);
+    expect(item.status, ItemStatus.safe);
+    expect(ping.hubStatus, 'COLLECTED');
+    expect(store.verifyHandoffQr(handoff), isFalse);
+  });
+
+  testWidgets('a launch link opens a saved tag and can return home', (
+    tester,
+  ) async {
+    final item = TrackedItem(
+      id: 'saved',
+      qrSlug: 'saved-tag',
+      name: 'Saved Travel Bag',
+      category: 'Bag',
+      status: ItemStatus.lost,
+      publicNote: '',
+      bountyLabel: '',
+    );
+    SharedPreferences.setMockInitialValues({
+      'silent_ping_flutter_state_v1': jsonEncode({
+        'items': [item.toJson()],
+      }),
+    });
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.defaultRouteNameTestValue = '/s/saved-tag?src=qr';
+    addTearDown(dispatcher.clearDefaultRouteNameTestValue);
+
+    await tester.pumpWidget(const SilentPingApp());
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Saved Travel Bag'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Item tags'), findsOneWidget);
+  });
+
+  testWidgets('an open app accepts an incoming finder link', (tester) async {
+    await tester.pumpWidget(const SilentPingApp());
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePushRoute('https://silentping.app/s/a8f3k9');
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(AppBar, 'Matte Black Hydro Bottle'),
+      findsOneWidget,
+    );
+    expect(find.text('Found this item?'), findsOneWidget);
+    await tester.tap(find.text('Report found'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report sent'), findsOneWidget);
+    expect(find.text('Handoff Code'), findsOneWidget);
+  });
+
+  testWidgets('an unrecognized item tag offers another scan', (tester) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.defaultRouteNameTestValue = '/s/retired-tag/';
+    addTearDown(dispatcher.clearDefaultRouteNameTestValue);
+
+    await tester.pumpWidget(const SilentPingApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Item tag not found'), findsOneWidget);
+    expect(find.text('Scan another code'), findsOneWidget);
   });
 }

@@ -1,11 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../i18n/app_localizations.dart';
+import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
+import '../widgets/recovery_qr.dart';
 
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key, required this.store, required this.l10n});
@@ -18,326 +25,519 @@ class StudioScreen extends StatefulWidget {
 }
 
 class _StudioScreenState extends State<StudioScreen> {
-  String _grid = '3x6';
-  String _paper = 'a4';
-  bool _cutGuides = true;
-  int _themeIndex = 0;
-
-  // All 5 PRD launch themes + Navy Crimson
-  static const _themes = [
+  static const _preferenceKey = 'silent_ping_sticker_design';
+  static const _appColors = (
+    name: 'App colors',
+    background: AppPalette.surface,
+    accent: AppPalette.coral,
+  );
+  static const _presets = [
+    _appColors,
     (
-      name: 'Midnight Teal',
-      bg: Color(0xFF0F172A),
-      border: Color(0xFF14B8A6),
-      fg: Color(0xFFFFFFFF),
-      accent: Color(0xFF2DD4BF),
-      bgInt: 0xFF0F172A,
-      borderInt: 0xFF14B8A6,
-      fgInt: 0xFFFFFFFF,
-      accentInt: 0xFF2DD4BF,
+      name: 'Cobalt',
+      background: AppPalette.deepCobalt,
+      accent: AppPalette.coral
     ),
-    (
-      name: 'Crisp Minimal',
-      bg: Color(0xFFFFFFFF),
-      border: Color(0xFFCBD5E1),
-      fg: Color(0xFF0F172A),
-      accent: Color(0xFF0D9488),
-      bgInt: 0xFFFFFFFF,
-      borderInt: 0xFFCBD5E1,
-      fgInt: 0xFF0F172A,
-      accentInt: 0xFF0D9488,
-    ),
-    (
-      name: 'Reward Alert',
-      bg: Color(0xFFFFFBEB),
-      border: Color(0xFFF59E0B),
-      fg: Color(0xFF1E293B),
-      accent: Color(0xFFD97706),
-      bgInt: 0xFFFFFBEB,
-      borderInt: 0xFFF59E0B,
-      fgInt: 0xFF1E293B,
-      accentInt: 0xFFD97706,
-    ),
-    (
-      name: 'Vintage Bloom',
-      bg: Color(0xFFEBE1C6),
-      border: Color(0xFFC496A1),
-      fg: Color(0xFF3B3626),
-      accent: Color(0xFF81785A),
-      bgInt: 0xFFEBE1C6,
-      borderInt: 0xFFC496A1,
-      fgInt: 0xFF3B3626,
-      accentInt: 0xFF81785A,
-    ),
-    (
-      name: 'Hero Red & Gold',
-      bg: Color(0xFF4D0907),
-      border: Color(0xFFF7C700),
-      fg: Color(0xFFFFFFFF),
-      accent: Color(0xFFF7C700),
-      bgInt: 0xFF4D0907,
-      borderInt: 0xFFF7C700,
-      fgInt: 0xFFFFFFFF,
-      accentInt: 0xFFF7C700,
-    ),
-    (
-      name: 'Navy Crimson',
-      bg: AppPalette.navy900,
-      border: AppPalette.blue400,
-      fg: AppPalette.ice50,
-      accent: AppPalette.rose200,
-      bgInt: 0xFF223A5E,
-      borderInt: 0xFF6E9ECC,
-      fgInt: 0xFFF3F8FD,
-      accentInt: 0xFFF2A9B7,
-    ),
+    (name: 'Blush', background: AppPalette.blush, accent: AppPalette.cobalt),
+    (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
+  static const _grids = [(2, 4), (3, 6), (4, 8)];
 
-  Future<void> _exportPdf() async {
-    final doc = pw.Document();
-    final t = _themes[_themeIndex];
-    final cols = _grid == '2x4' ? 2 : _grid == '4x8' ? 4 : 3;
-    final rows = _grid == '2x4' ? 4 : _grid == '4x8' ? 8 : 6;
-    const margin = 10.0 * PdfPageFormat.mm;
-    const gap = 4.0 * PdfPageFormat.mm;
-    final format = _paper == 'letter' ? PdfPageFormat.letter : PdfPageFormat.a4;
-    final cellW = (format.width - 2 * margin - gap * (cols - 1)) / cols;
-    final cellH = (format.height - 2 * margin - gap * (rows - 1)) / rows;
+  final _caption = TextEditingController();
+  final _backgroundHex =
+      TextEditingController(text: _asHex(_appColors.background));
+  final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
+  late final _prefs = SharedPreferences.getInstance();
 
-    doc.addPage(
-      pw.Page(
-        pageFormat: format,
-        margin: const pw.EdgeInsets.all(10 * PdfPageFormat.mm),
-        build: (_) {
-          final items = widget.store.items;
-          return pw.Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: List.generate(cols * rows, (idx) {
-              final item = items[idx % items.length];
-              return pw.Container(
-                width: cellW,
-                height: cellH,
-                padding: const pw.EdgeInsets.all(6),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromInt(t.bgInt),
-                  border: pw.Border.all(color: PdfColor.fromInt(t.borderInt)),
-                  borderRadius: pw.BorderRadius.circular(2.5 * PdfPageFormat.mm),
-                ),
-                child: pw.Row(
-                  children: [
-                    pw.Container(
-                      color: PdfColors.white,
-                      padding: const pw.EdgeInsets.all(0.8 * PdfPageFormat.mm),
-                      child: pw.BarcodeWidget(
-                        barcode: pw.Barcode.qrCode(
-                          errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high,
-                        ),
-                        data: '${widget.store.baseDomain}/${item.qrSlug}',
-                        width: cellH * 0.68,
-                        height: cellH * 0.68,
-                      ),
-                    ),
-                    pw.SizedBox(width: 6),
-                    pw.Expanded(
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        mainAxisAlignment: pw.MainAxisAlignment.center,
-                        children: [
-                          pw.Text(
-                            'SCAN IF FOUND',
-                            style: pw.TextStyle(
-                              color: PdfColor.fromInt(t.accentInt),
-                              fontSize: 6,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                          pw.Text(
-                            item.name,
-                            maxLines: 1,
-                            style: pw.TextStyle(
-                              color: PdfColor.fromInt(t.fgInt),
-                              fontSize: 8,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                          pw.Text(
-                            '/s/${item.qrSlug}',
-                            style: pw.TextStyle(
-                              color: PdfColor.fromInt(t.accentInt),
-                              fontSize: 6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
+  String? _itemId;
+  int _grid = 1;
+  bool _letter = false;
+  bool _stacked = false;
+  bool _showName = true;
+  bool _showTag = false;
+  bool _cutGuides = true;
+  bool _ready = false;
+  bool _exporting = false;
+
+  String get _stickerCaption => _caption.text.trim().isEmpty
+      ? widget.l10n.tr('scan_if_found')
+      : _caption.text.trim();
+
+  Color? _parseColor(String value) {
+    final hex = value.trim().replaceFirst('#', '');
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) return null;
+    return Color(0xFF000000 | int.parse(hex, radix: 16));
+  }
+
+  static String _asHex(Color color) =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+  ({Color background, Color accent, Color ink}) get _colors {
+    final background =
+        _parseColor(_backgroundHex.text) ?? _appColors.background;
+    final accent = _parseColor(_accentHex.text) ?? _appColors.accent;
+    return (
+      background: background,
+      accent: accent,
+      ink: background == _appColors.background && accent == _appColors.accent
+          ? AppPalette.deepCobalt
+          : background.computeLuminance() > 0.179
+              ? Colors.black
+              : Colors.white,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadDesign());
+  }
+
+  Future<void> _loadDesign() async {
+    try {
+      final raw = (await _prefs).getString(_preferenceKey);
+      if (!mounted || raw == null) return;
+      final design = jsonDecode(raw) as Map<String, dynamic>;
+      _grid = (design['grid'] as int? ?? 1).clamp(0, _grids.length - 1);
+      _letter = design['letter'] == true;
+      _stacked = design['stacked'] == true;
+      _showName = design['showName'] != false;
+      _showTag = design['showTag'] == true;
+      _cutGuides = design['cutGuides'] != false;
+      _caption.text = design['caption'] as String? ?? '';
+      final background = design['background'] as String?;
+      final accent = design['accent'] as String?;
+      final oldDefault = design['useAppColors'] == null &&
+          background == '#FAF7EF' &&
+          accent == '#9C762F';
+      if (design['useAppColors'] != true && !oldDefault) {
+        _backgroundHex.text = background ?? _backgroundHex.text;
+        _accentHex.text = accent ?? _accentHex.text;
+      }
+    } catch (_) {
+      // The editor can start with its default design if local storage is unavailable.
+    } finally {
+      if (mounted) setState(() => _ready = true);
+    }
+  }
+
+  void _update(VoidCallback update) {
+    setState(update);
+    final design = {
+      'grid': _grid,
+      'letter': _letter,
+      'stacked': _stacked,
+      'showName': _showName,
+      'showTag': _showTag,
+      'cutGuides': _cutGuides,
+      'caption': _caption.text,
+      'useAppColors':
+          _parseColor(_backgroundHex.text) == _appColors.background &&
+              _parseColor(_accentHex.text) == _appColors.accent,
+      'background': _asHex(_colors.background),
+      'accent': _asHex(_colors.accent),
+    };
+    unawaited(_prefs.then<void>((prefs) async {
+      await prefs.setString(_preferenceKey, jsonEncode(design));
+    }).catchError((Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    _backgroundHex.dispose();
+    _accentHex.dispose();
+    super.dispose();
+  }
+
+  Future<void> _exportPdf(List<TrackedItem> items) async {
+    if (items.isEmpty || _exporting) return;
+    setState(() => _exporting = true);
+    final caption = _stickerCaption;
+    final colors = _colors;
+    final (columns, rows) = _grids[_grid];
+    final stacked = _stacked;
+    final showName = _showName;
+    final showTag = _showTag;
+    final cutGuides = _cutGuides;
+    final labels = items
+        .map((item) => (
+              name: item.name,
+              slug: item.qrSlug,
+              url: widget.store.itemQr(item.qrSlug),
+            ))
+        .toList();
+    final format = _letter ? PdfPageFormat.letter : PdfPageFormat.a4;
+    try {
+      final fallback = await Future.wait([
+        for (final script in ['Tamil', 'Telugu', 'Kannada', 'Malayalam'])
+          rootBundle.load('assets/fonts/NotoSans$script.ttf').then(pw.Font.ttf),
+      ]);
+      final document = pw.Document();
+      const margin = 10 * PdfPageFormat.mm;
+      const gap = 3 * PdfPageFormat.mm;
+      final width = (format.width - 2 * margin - (columns - 1) * gap) / columns;
+      final height = (format.height - 2 * margin - (rows - 1) * gap) / rows;
+      final capacity = columns * rows;
+      final count = labels.length > capacity ? labels.length : capacity;
+      final background = PdfColor.fromInt(colors.background.toARGB32());
+      final accent = PdfColor.fromInt(colors.accent.toARGB32());
+      final ink = PdfColor.fromInt(colors.ink.toARGB32());
+      pw.Widget text(String value, double size, {bool bold = false}) =>
+          pw.FittedBox(
+            fit: pw.BoxFit.scaleDown,
+            child: pw.Text(value,
+                maxLines: 1,
+                style: pw.TextStyle(
+                  fontSize: size,
+                  color: ink,
+                  fontFallback: fallback,
+                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                )),
           );
-        },
+      for (var offset = 0; offset < count; offset += capacity) {
+        final end = (offset + capacity).clamp(0, count);
+        document.addPage(pw.Page(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(margin),
+          build: (_) => pw.Column(children: [
+            for (var index = offset; index < end; index += columns) ...[
+              if (index != offset) pw.SizedBox(height: gap),
+              pw.Row(children: [
+                for (var col = index;
+                    col < end && col < index + columns;
+                    col++) ...[
+                  if (col != index) pw.SizedBox(width: gap),
+                  _pdfSticker(
+                    width: width,
+                    height: height,
+                    stacked: stacked,
+                    cutGuides: cutGuides,
+                    background: background,
+                    accent: accent,
+                    url: labels[col % labels.length].url,
+                    lines: [
+                      text(caption, 7),
+                      if (showName)
+                        text(labels[col % labels.length].name, 9, bold: true),
+                      if (showTag) text(labels[col % labels.length].slug, 6),
+                    ],
+                  ),
+                ],
+              ]),
+            ],
+          ]),
+        ));
+      }
+      final bytes = await document.save();
+      await Printing.layoutPdf(
+          name: 'silent-ping-stickers', onLayout: (_) async => bytes);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not export the sticker sheet. Try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  pw.Widget _pdfSticker({
+    required double width,
+    required double height,
+    required bool stacked,
+    required bool cutGuides,
+    required PdfColor background,
+    required PdfColor accent,
+    required String url,
+    required List<pw.Widget> lines,
+  }) {
+    final size = stacked
+        ? height * 0.61
+        : (height * 0.77).clamp(0, width * 0.45).toDouble();
+    final qr = pw.Container(
+      width: size,
+      height: size,
+      color: PdfColors.white,
+      padding: pw.EdgeInsets.all(size * 0.14),
+      child: pw.BarcodeWidget(
+        barcode: pw.Barcode.qrCode(
+            errorCorrectLevel: pw.BarcodeQRCorrectionLevel.medium),
+        data: url,
       ),
     );
-
-    await Printing.layoutPdf(onLayout: (_) async => doc.save());
+    final copy = pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      mainAxisAlignment: pw.MainAxisAlignment.center,
+      crossAxisAlignment:
+          stacked ? pw.CrossAxisAlignment.center : pw.CrossAxisAlignment.start,
+      children: lines,
+    );
+    return pw.Container(
+      width: width,
+      height: height,
+      padding: const pw.EdgeInsets.all(4),
+      decoration: pw.BoxDecoration(
+        color: background,
+        border: cutGuides
+            ? pw.Border.all(color: PdfColors.grey500, width: 0.4)
+            : null,
+        borderRadius: pw.BorderRadius.circular(4),
+      ),
+      child: pw.Column(children: [
+        pw.Container(height: 1.4, color: accent),
+        pw.Expanded(
+          child: stacked
+              ? pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                      qr,
+                      pw.SizedBox(height: 2),
+                      pw.Flexible(
+                          child: pw.FittedBox(
+                              fit: pw.BoxFit.scaleDown, child: copy)),
+                    ])
+              : pw.Row(children: [
+                  qr,
+                  pw.SizedBox(width: 5),
+                  pw.Expanded(child: copy)
+                ]),
+        ),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeTheme = _themes[_themeIndex];
+    if (!_ready) return const Center(child: CircularProgressIndicator());
+    final items = widget.store.items;
+    final selected = items.where((item) => item.id == _itemId).firstOrNull;
+    final preview = selected ?? items.firstOrNull;
+    final colors = _colors;
+    final canExport = preview != null &&
+        _parseColor(_backgroundHex.text) != null &&
+        _parseColor(_accentHex.text) != null;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.l10n.tr('print_qr'),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _paper,
-                      dropdownColor: AppPalette.navy800,
-                      items: const [
-                        DropdownMenuItem(value: 'a4', child: Text('A4 (210×297mm)')),
-                        DropdownMenuItem(value: 'letter', child: Text('Letter (215.9×279.4mm)')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _paper = v);
-                      },
-                    ),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Sticker studio',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            key: ValueKey(selected?.id),
+            initialValue: selected?.id ?? '',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Items to print'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All items')),
+              for (final item in items)
+                DropdownMenuItem(
+                    value: item.id,
+                    child: Text(item.name, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (id) => _update(() => _itemId = id),
+          ),
+          const SizedBox(height: 16),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final preset in _presets)
+              ChoiceChip(
+                avatar: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: preset.background,
+                    border: Border.all(color: preset.accent, width: 2),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: ['2x4', '3x6', '4x8'].map((g) {
-                  final sel = _grid == g;
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _grid = g),
-                        child: GlassCard(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          borderRadius: 12,
-                          tintOpacity: sel ? 0.3 : 0.08,
-                          child: Center(child: Text(g, style: const TextStyle(fontSize: 12))),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List.generate(_themes.length, (i) {
-                  final t = _themes[i];
-                  return GestureDetector(
-                    onTap: () => setState(() => _themeIndex = i),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: t.bg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _themeIndex == i ? AppPalette.ice50 : t.border,
-                          width: _themeIndex == i ? 2 : 1,
-                        ),
-                      ),
-                      child: Text(
-                        t.name,
-                        style: TextStyle(fontSize: 10, color: t.fg),
-                      ),
-                    ),
-                  );
+                  child: const SizedBox.square(dimension: 18),
+                ),
+                label: Text(preset.name),
+                selected: colors.background == preset.background &&
+                    colors.accent == preset.accent,
+                onSelected: (_) => _update(() {
+                  _backgroundHex.text = _asHex(preset.background);
+                  _accentHex.text = _asHex(preset.accent);
                 }),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Cut guides (+0.8mm)', style: TextStyle(fontSize: 12)),
-                value: _cutGuides,
-                onChanged: (v) => setState(() => _cutGuides = v),
-              ),
-              ...widget.store.items.take(2).map(
-                (item) => Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: activeTheme.bg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: activeTheme.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: QrImageView(
-                          data: '${widget.store.baseDomain}/${item.qrSlug}',
-                          size: 52,
-                          errorCorrectionLevel: QrErrorCorrectLevel.H,
-                          padding: EdgeInsets.zero,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'SCAN IF FOUND',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: activeTheme.accent,
-                              ),
-                            ),
-                            Text(
-                              item.name,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: activeTheme.fg,
-                              ),
-                            ),
-                            Text(
-                              '/s/${item.qrSlug}',
-                              style: TextStyle(fontSize: 10, color: activeTheme.accent),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: AppPalette.blue600),
-                  onPressed: _exportPdf,
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                  label: Text(widget.l10n.tr('export_pdf')),
-                ),
-              ),
-            ],
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _colorField(_backgroundHex, 'Background')),
+            const SizedBox(width: 12),
+            Expanded(child: _colorField(_accentHex, 'Accent')),
+          ]),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _caption,
+            maxLength: 48,
+            onChanged: (_) => _update(() {}),
+            decoration: InputDecoration(
+                labelText: 'Sticker text',
+                hintText: widget.l10n.tr('scan_if_found')),
           ),
-        ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(
+                label: const Text('Side by side'),
+                selected: !_stacked,
+                onSelected: (_) => _update(() => _stacked = false)),
+            ChoiceChip(
+                label: const Text('Stacked'),
+                selected: _stacked,
+                onSelected: (_) => _update(() => _stacked = true)),
+            FilterChip(
+                label: const Text('Item name'),
+                selected: _showName,
+                onSelected: (value) => _update(() => _showName = value)),
+            FilterChip(
+                label: const Text('Tag ID'),
+                selected: _showTag,
+                onSelected: (value) => _update(() => _showTag = value)),
+          ]),
+        ])),
+        const SizedBox(height: 14),
+        if (preview != null)
+          GlassCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text('Preview', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Center(
+                    child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 390),
+                  child: _stickerPreview(preview),
+                )),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(
+                          text: widget.store.itemQr(preview.qrSlug)));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(widget.l10n.tr('item_link_copied'))));
+                    },
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(widget.l10n.tr('copy_item_link')),
+                  ),
+                ),
+              ]))
+        else
+          const GlassCard(
+              child: Text('Create an item to preview its sticker.')),
+        const SizedBox(height: 14),
+        GlassCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+                child: DropdownButtonFormField<bool>(
+              initialValue: _letter,
+              decoration: const InputDecoration(labelText: 'Paper'),
+              items: const [
+                DropdownMenuItem(value: false, child: Text('A4')),
+                DropdownMenuItem(value: true, child: Text('Letter'))
+              ],
+              onChanged: (value) {
+                if (value != null) _update(() => _letter = value);
+              },
+            )),
+            const SizedBox(width: 12),
+            Expanded(
+                child: DropdownButtonFormField<int>(
+              initialValue: _grid,
+              decoration: const InputDecoration(labelText: 'Sheet grid'),
+              items: [
+                for (var index = 0; index < _grids.length; index++)
+                  DropdownMenuItem(
+                      value: index,
+                      child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
+              ],
+              onChanged: (value) {
+                if (value != null) _update(() => _grid = value);
+              },
+            )),
+          ]),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Cut guides'),
+            value: _cutGuides,
+            onChanged: (value) => _update(() => _cutGuides = value),
+          ),
+          SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: canExport && !_exporting
+                    ? () => _exportPdf(selected == null ? items : [selected])
+                    : null,
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: Text(widget.l10n.tr('export_pdf')),
+              )),
+        ])),
       ],
+    );
+  }
+
+  Widget _colorField(TextEditingController controller, String label) =>
+      TextField(
+        controller: controller,
+        maxLength: 7,
+        onChanged: (_) => _update(() {}),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: '#112233',
+          counterText: '',
+          errorText:
+              _parseColor(controller.text) == null ? 'Use #RRGGBB' : null,
+          prefixIcon: Icon(Icons.circle,
+              size: 17,
+              color: _parseColor(controller.text) ?? AppPalette.muted),
+        ),
+      );
+
+  Widget _stickerPreview(TrackedItem item) {
+    final colors = _colors;
+    final copy = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          _stacked ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(_stickerCaption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: colors.ink, fontSize: 12)),
+        if (_showName)
+          Text(item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16)),
+        if (_showTag)
+          Text(item.qrSlug, style: TextStyle(color: colors.ink, fontSize: 11)),
+      ],
+    );
+    final qr = RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 96);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: _cutGuides ? Border.all(color: Colors.grey) : null,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Column(children: [
+        Container(height: 3, color: colors.accent),
+        const SizedBox(height: 9),
+        if (_stacked)
+          Column(children: [qr, const SizedBox(height: 6), copy])
+        else
+          Row(children: [qr, const SizedBox(width: 12), Expanded(child: copy)]),
+      ]),
     );
   }
 }

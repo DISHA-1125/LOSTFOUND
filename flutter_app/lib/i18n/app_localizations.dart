@@ -1,14 +1,28 @@
-enum AppLocale { en, hi, ta, es }
+import 'package:flutter/widgets.dart';
+
+import 'south_indian_strings.dart';
+
+enum AppLocale { en, hi, ta, es, te, kn, ml }
 
 class AppLocalizations {
   AppLocalizations(this.locale);
 
   final AppLocale locale;
 
+  static AppLocalizations of(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    return AppLocalizations(
+        AppLocale.values.where((value) => value.name == language).firstOrNull ??
+            AppLocale.en);
+  }
+
   static const List<MapEntry<AppLocale, String>> supported = [
     MapEntry(AppLocale.en, 'English'),
-    MapEntry(AppLocale.hi, 'हिन्दी'),
     MapEntry(AppLocale.ta, 'தமிழ்'),
+    MapEntry(AppLocale.te, 'తెలుగు'),
+    MapEntry(AppLocale.kn, 'ಕನ್ನಡ'),
+    MapEntry(AppLocale.ml, 'മലയാളം'),
+    MapEntry(AppLocale.hi, 'हिन्दी'),
     MapEntry(AppLocale.es, 'Español'),
   ];
 
@@ -20,12 +34,9 @@ class AppLocalizations {
       'nav_studio': 'Stickers',
       'nav_scan': 'Scan',
       'nav_hub': 'Hub',
-      'hero_badge': 'Zero-PII QR Tag',
-      'hero_title': 'Recover items in 15s.',
-      'hero_desc': 'Camera scan. Private relay. Verified OTP handoff.',
       'my_items': 'My Items',
       'print_qr': 'Print QR',
-      'live_tags': 'Live Tags',
+      'live_tags': 'Item tags',
       'safe': 'Safe',
       'lost': 'Lost',
       'found': 'Found',
@@ -44,6 +55,73 @@ class AppLocalizations {
       'scanner_style': 'Style',
       'export_pdf': 'Export PDF',
       'drop_hub': 'Drop Hub',
+      'language': 'Language',
+      'back_home': 'Back to Home',
+      'quick_access': 'Quick access',
+      'large_text': 'Large Text',
+      'high_contrast': 'High Contrast',
+      'offline_mode': 'Offline mode',
+      'empty_tags': 'No item tags yet.',
+      'unknown_tag': 'Item tag not found',
+      'scan_again': 'Scan another code',
+      'queued_status': 'Queued offline. Auto-syncs on reconnect.',
+      'report_sent': 'Report sent',
+      'handoff_closed': 'Handoff closed',
+      'report_again': 'Report again',
+      'renew_code': 'Get a new code',
+      'show_at_pickup': 'Show this code at pickup.',
+      'copy_qr': 'Copy QR payload',
+      'qr_copied': 'Handoff QR copied.',
+      'conversation_closed': 'Conversation closed',
+      'message': 'Message',
+      'send_message': 'Send message',
+      'found_question': 'Found this item?',
+      'dropoff_landmark': 'Drop-off landmark (optional)',
+      'dropoff_note': 'Drop-off note (optional)',
+      'location_once': 'Add location once',
+      'report_found': 'Report found',
+      'open': 'Open',
+      'reset': 'Reset',
+      'paste_code': 'Item link, tag ID, or handoff code',
+      'camera_unavailable': 'Camera unavailable. Paste the code below.',
+      'verify_handoff': 'Verify handoff?',
+      'verify_hub_note': 'This marks the item as collected at the hub.',
+      'cancel': 'Cancel',
+      'verify': 'Verify',
+      'six_digit_code': 'Six-digit code',
+      'code_required': 'Enter the six-digit code.',
+      'verified_handoff': 'Handoff verified.',
+      'item_name': 'Item name',
+      'public_note': 'Public note',
+      'reward': 'Reward',
+      'create_tag': 'Create Tag',
+      'rotate_tag': 'Rotate',
+      'delete': 'Delete',
+      'scan_view': 'Scan View',
+      'block': 'Block',
+      'report': 'Finder report',
+      'scans': 'Scans',
+      'verified': 'Verified',
+      'queued': 'Queued',
+      'held_at_hub': 'Held at hub',
+      'landmarks': 'Landmarks',
+      'landmark_name': 'Landmark name',
+      'zone': 'Zone',
+      'held': 'Held',
+      'abandoned': 'Abandoned',
+      'copy_item_link': 'Copy item link',
+      'item_link_copied': 'Item link copied.',
+      'scan_if_found': 'Scan if found',
+      'share_live': 'Share live location',
+      'share_live_question': 'Share live location?',
+      'share_live_note':
+          'Your latest position is visible in this local handoff workspace for up to 15 minutes. You can stop at any time.',
+      'share': 'Share',
+      'sharing_on': 'Live location is on',
+      'stop_sharing': 'Stop sharing',
+      'live_location': 'Live location',
+      'open_map': 'Open in OpenStreetMap',
+      'getting_location': 'Getting location…',
     },
     AppLocale.hi: {
       'app_title': 'Silent Ping',
@@ -52,9 +130,6 @@ class AppLocalizations {
       'nav_studio': 'स्टिकर',
       'nav_scan': 'स्कैन',
       'nav_hub': 'हब',
-      'hero_badge': 'ज़ीरो-PII QR टैग',
-      'hero_title': '15 सेकंड में सामान पाएँ।',
-      'hero_desc': 'कैमरा स्कैन। गुमनाम चैट। OTP सत्यापन।',
       'my_items': 'मेरा सामान',
       'print_qr': 'QR प्रिंट',
       'live_tags': 'लाइव टैग',
@@ -84,9 +159,6 @@ class AppLocalizations {
       'nav_studio': 'ஸ்டிக்கர்',
       'nav_scan': 'ஸ்கேன்',
       'nav_hub': 'ஹப்',
-      'hero_badge': 'ஜீரோ-PII QR',
-      'hero_title': '15 நொடியில் மீட்கவும்.',
-      'hero_desc': 'கேமரா ஸ்கேன். மறைமுக அரட்டை. OTP உறுதி.',
       'my_items': 'பொருட்கள்',
       'print_qr': 'QR பிரிண்ட்',
       'live_tags': 'நேரடி டேக்',
@@ -116,9 +188,6 @@ class AppLocalizations {
       'nav_studio': 'QR',
       'nav_scan': 'Escanear',
       'nav_hub': 'Punto',
-      'hero_badge': 'QR Cero-PII',
-      'hero_title': 'Recupera en 15s.',
-      'hero_desc': 'Escaneo cámara. Chat privado. Entrega OTP.',
       'my_items': 'Objetos',
       'print_qr': 'Imprimir',
       'live_tags': 'Etiquetas',
@@ -143,5 +212,17 @@ class AppLocalizations {
     },
   };
 
-  String tr(String key) => _strings[locale]?[key] ?? _strings[AppLocale.en]?[key] ?? key;
+  String tr(String key) {
+    final southIndianIndex = switch (locale) {
+      AppLocale.ta => 0,
+      AppLocale.te => 1,
+      AppLocale.kn => 2,
+      AppLocale.ml => 3,
+      _ => null,
+    };
+    final translations = southIndianStrings[key];
+    if (southIndianIndex != null && translations != null)
+      return translations[southIndianIndex];
+    return _strings[locale]?[key] ?? _strings[AppLocale.en]?[key] ?? key;
+  }
 }

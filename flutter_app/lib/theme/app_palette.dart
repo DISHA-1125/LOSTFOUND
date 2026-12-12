@@ -1,44 +1,76 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-/// User-specified dual-ramp palette:
-/// Cool Navy -> Ice Blue & Deep Crimson -> Blush Rose.
 class AppPalette {
-  // Navy -> Ice scale
-  static const Color navy900 = Color(0xFF223A5E);
-  static const Color navy800 = Color(0xFF355982);
-  static const Color blue600 = Color(0xFF4D79A8);
-  static const Color blue400 = Color(0xFF6E9ECC);
-  static const Color ice300 = Color(0xFF9FC0E3);
-  static const Color ice100 = Color(0xFFD0E1F2);
-  static const Color ice50 = Color(0xFFF3F8FD);
+  static const Color canvas = Color(0xFFF1F4FF);
+  static const Color surface = Color(0xFFFCFBFF);
+  static const Color ink = Color(0xFF152145);
+  static const Color cobalt = Color(0xFF203E9B);
+  static const Color deepCobalt = Color(0xFF172E76);
+  static const Color coral = Color(0xFFFF8C7A);
+  static const Color blush = Color(0xFFFFE8E3);
+  static const Color outline = Color(0xFFCBD5F1);
+  static const Color pine600 = cobalt;
+  static const Color mint400 = coral;
+  static const Color subtleInk = Color(0xFF425378);
+  static const Color muted = Color(0xFF555F77);
 
-  // Deep Crimson -> Blush scale
-  static const Color crimson950 = Color(0xFF2B0710);
-  static const Color crimson800 = Color(0xFF5C0F21);
-  static const Color crimson600 = Color(0xFF921733);
-  static const Color crimson500 = Color(0xFFC82A4C);
-  static const Color rose400 = Color(0xFFE4677F);
-  static const Color rose200 = Color(0xFFF2A9B7);
-  static const Color blush50 = Color(0xFFFCE3E8);
+  // Copper and amber
+  static const Color backdropEnd = Color(0xFFDCE5FF);
+  static const Color copper800 = Color(0xFF782D31);
+  static const Color copper600 = Color(0xFF922F36);
+  static const Color copper500 = Color(0xFF9F3840);
+  static const Color amber400 = Color(0xFFA2571B);
+  static const Color amber200 = Color(0xFF794016);
+  static const Color cream50 = Color(0xFFFFF1E5);
 
-  // Scanner Glassmorphism defaults (rgba(64, 176, 172, 0.22), blur 40, border 1px solid #40B0AC, radius 23)
-  static const Color scannerDefaultTeal = Color.fromRGBO(64, 176, 172, 1.0);
-  static const double scannerDefaultOpacity = 0.22;
-  static const double scannerDefaultBlur = 40.0;
+  // Scanner glass defaults
+  static const Color scannerDefaultTeal = Color(0xFF849BE0);
+  static const double scannerDefaultOpacity = 0.15;
+  static const double scannerDefaultBlur = 14.0;
   static const double scannerDefaultRadius = 23.0;
 
-  static ThemeData darkTheme() {
+  static const backgroundGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [surface, canvas, backdropEnd],
+  );
+
+  static LinearGradient tabGradient(int tab) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [surface, canvas, _tabColors[tab]],
+      );
+
+  static const _tabColors = [
+    backdropEnd,
+    Color(0xFFE3E9FC),
+    blush,
+    Color(0xFFD9E3FF),
+    Color(0xFFE6E8FB),
+  ];
+
+  static ThemeData lightTheme() {
     return ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: navy900,
-      colorScheme: const ColorScheme.dark(
-        primary: blue400,
-        secondary: crimson500,
-        surface: navy800,
-        onPrimary: ice50,
-        onSecondary: blush50,
-        onSurface: ice50,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: canvas,
+      fontFamilyFallback: const [
+        'Noto Sans Tamil',
+        'Noto Sans Telugu',
+        'Noto Sans Kannada',
+        'Noto Sans Malayalam',
+      ],
+      colorScheme: const ColorScheme.light(
+        primary: pine600,
+        primaryContainer: backdropEnd,
+        onPrimaryContainer: ink,
+        secondary: copper500,
+        secondaryContainer: blush,
+        onSecondaryContainer: ink,
+        surface: surface,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: ink,
       ),
       useMaterial3: true,
     );
@@ -50,12 +82,12 @@ class GlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 24,
-    this.blur = 22,
-    this.tintColor = AppPalette.ice100,
-    this.tintOpacity = 0.12,
-    this.borderColor = AppPalette.ice300,
-    this.borderOpacity = 0.26,
+    this.borderRadius = 16,
+    this.blur = 12,
+    this.tintColor = Colors.white,
+    this.tintOpacity = 0.58,
+    this.borderColor = AppPalette.outline,
+    this.borderOpacity = 0.88,
   });
 
   final Widget child;
@@ -76,19 +108,19 @@ class GlassCard extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: tintColor.withValues(alpha: tintOpacity),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                tintColor.withValues(alpha: tintOpacity),
+                tintColor.withValues(alpha: tintOpacity * 0.35),
+              ],
+            ),
             borderRadius: BorderRadius.circular(borderRadius),
             border: Border.all(
               color: borderColor.withValues(alpha: borderOpacity),
               width: 1,
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color.fromRGBO(0, 0, 0, 0.18),
-                blurRadius: 32,
-                offset: Offset(0, 8),
-              ),
-            ],
           ),
           child: child,
         ),
