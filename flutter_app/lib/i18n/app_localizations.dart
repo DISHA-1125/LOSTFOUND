@@ -75,6 +75,8 @@ class AppLocalizations {
       'renew_code': 'Get a new code',
       'show_at_pickup': 'Show this code at pickup.',
       'sms_code': 'Text code',
+      'send_code_in_chat': 'Send code in chat',
+      'code_shared_in_chat': 'Pickup code shared in private chat.',
       'copy_code': 'Copy code',
       'code_copied': 'Pickup code copied.',
       'sms_unavailable':

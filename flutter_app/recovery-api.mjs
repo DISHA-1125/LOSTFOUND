@@ -40,9 +40,18 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       };
     }
     if (state == null) return null;
+    const now = Date.now();
     return {
       ...state,
       offlineQueue: [],
+      messages: state.messages.map(({ pickupCodeExpiresAt, ...message }) => {
+        if (pickupCodeExpiresAt == null) return message;
+        const ping = state.pings.find(ping => ping.id === message.pingId);
+        const expiresAt = ping && (ping.expiresAt ?? Date.parse(ping.createdAt) + codeLifetime);
+        const available = ping && !ping.blocked && !ping.isResolved &&
+          expiresAt === pickupCodeExpiresAt && now < expiresAt;
+        return { ...message, body: available ? `Pickup code: ${ping.otp}` : 'Pickup code no longer available.' };
+      }),
       pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
@@ -207,7 +216,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     let changed = true;
     const now = Date.now();
     if (access.kind === 'finder') {
-      const actions = ['submit', 'resume', 'renew', 'message', 'location-start', 'location-update', 'location-stop'];
+      const actions = ['submit', 'resume', 'renew', 'message', 'share-code', 'location-start', 'location-update', 'location-stop'];
       if (!access.key || !actions.includes(input.action) || input.key !== access.key ||
           (input.role != null && input.role !== 'FINDER') ||
           (input.slug != null && input.slug !== access.slug)) {
@@ -253,7 +262,22 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       if (['location-start', 'location-update', 'location-stop'].includes(input.action)) {
         return locationAction(res, state, revision, ping, input, now, access);
       }
-      if (input.action === 'message') {
+      if (input.action === 'share-code') {
+        if (!input.key || ping.clientPingId !== input.key) {
+          throw new RequestError(403, 'Finder session expired.');
+        }
+        if (ping.blocked || ping.isResolved) throw new RequestError(409, 'This conversation is closed.');
+        const expiresAt = ping.expiresAt ?? Date.parse(ping.createdAt) + codeLifetime;
+        if (!Number.isFinite(expiresAt) || now >= expiresAt || !/^\d{6}$/.test(ping.otp ?? '')) {
+          throw new RequestError(410, 'Code expired. Get a new code before sharing.');
+        }
+        changed = !state.messages.some(message => message.pingId === ping.id &&
+          message.pickupCodeExpiresAt === expiresAt);
+        if (changed) {
+          state.messages.push({ id: randomUUID(), pingId: ping.id, senderRole: 'FINDER',
+            body: '', pickupCodeExpiresAt: expiresAt, createdAt: new Date(now).toISOString() });
+        }
+      } else if (input.action === 'message') {
         if (ping.blocked || ping.isResolved) throw new RequestError(409, 'This conversation is closed.');
         if (input.role !== 'OWNER' && (input.role !== 'FINDER' || !input.key || ping.clientPingId !== input.key)) {
           throw new RequestError(403, 'Finder session expired.');

@@ -42,6 +42,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   late String _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
   Timer? _expiryTimer;
   bool _submitting = false;
+  bool _sharingCode = false;
   bool _queuedOffline = false;
 
   @override
@@ -220,6 +221,25 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     }
   }
 
+  Future<void> _shareCode(HandoffCode handoff) async {
+    if (_sharingCode || handoff.expiresAt?.isAfter(DateTime.now()) == false) {
+      return;
+    }
+    setState(() => _sharingCode = true);
+    try {
+      await widget.store.shareHandoffCode(handoff, _clientPingId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(widget.l10n.tr('code_shared_in_chat'))),
+        );
+      }
+    } on LiveActionError catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _sharingCode = false);
+    }
+  }
+
   void _showError(LiveActionError error) {
     if (mounted)
       ScaffoldMessenger.of(context)
@@ -334,6 +354,14 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                             spacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
+                              if (ping?.blocked != true)
+                                FilledButton.icon(
+                                  onPressed: _sharingCode
+                                      ? null
+                                      : () => _shareCode(handoff),
+                                  icon: const Icon(Icons.chat_bubble_outline),
+                                  label: Text(widget.l10n.tr('send_code_in_chat')),
+                                ),
                               if (ping?.blocked != true)
                                 FilledButton.tonalIcon(
                                   onPressed: () => _openPickupSms(handoff),

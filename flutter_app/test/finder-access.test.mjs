@@ -48,6 +48,9 @@ test('a public finder sees only the tagged item and their own conversation', asy
   assert.equal((await request('POST', '/api/actions', access, {
     action: 'message', role: 'FINDER', pingId: 'second', key: access.key, body: 'Cross-session write',
   })).status, 404);
+  assert.equal((await request('POST', '/api/actions', access, {
+    action: 'share-code', pingId: 'second', key: access.key,
+  })).status, 404);
   for (const role of ['OWNER', 'HUB']) {
     assert.equal((await request('POST', '/api/actions', access, {
       action: 'message', role, pingId: 'first', key: access.key, body: 'Impersonated sender',

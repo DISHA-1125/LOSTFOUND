@@ -105,6 +105,13 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal((await (await fetch(stateURL)).json()).pings[0].liveLocation, null);
     await action({ ...position, capturedAt: Date.now() });
 
+    const shareCode = { action: 'share-code', pingId, key };
+    await action({ ...shareCode, key: 'wrong' }, 403);
+    const codeMessage = `Pickup code: ${otp}`;
+    assert.equal((await action(shareCode)).state.messages.at(-1).body, codeMessage);
+    assert.equal((await action(shareCode)).state.messages.filter(message => message.body === codeMessage).length, 1);
+    assert.equal((await (await fetch(stateURL)).json()).messages.at(-1).body, codeMessage);
+
     const verify = { action: 'verify', pingId, role: 'HUB', code: otp };
     await action({ ...verify, code: '12345' }, 400);
     const wrong = otp === '111111' ? '222222' : '111111';
@@ -113,6 +120,8 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal(verified.state.pings[0].hubStatus, 'COLLECTED');
     assert.equal(verified.state.pings[0].liveLocation, null);
     assert.equal(verified.state.items[0].escrowState, 'released');
+    assert.equal(verified.state.messages.at(-1).body, 'Pickup code no longer available.');
+    await action(shareCode, 409);
     await action(verify, 409);
     await action({ ...owner, id: 'msg-2345abcdefgh6789' }, 409);
 

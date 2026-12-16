@@ -111,6 +111,18 @@ class SilentPingStore extends ChangeNotifier {
     }
   }
 
+  Future<void> shareHandoffCode(HandoffCode handoff, String finderKey) async {
+    if (hasBackend) {
+      await _action({
+        'action': 'share-code',
+        'pingId': handoff.pingId,
+        'key': finderKey,
+      });
+    } else {
+      sendMessage(handoff.pingId, 'FINDER', 'Pickup code: ${handoff.otp}');
+    }
+  }
+
   Future<HandoffCode?> submitLivePing(QueuedPing ping) async {
     if (hasBackend && isOnline) {
       final data = await _action({
