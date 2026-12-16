@@ -37,6 +37,7 @@ class SilentPingStore extends ChangeNotifier {
   String? syncError;
   Future<void> _writes = Future<void>.value();
   http.Client? _events;
+  Timer? _syncTimer;
   bool _disposed = false;
   bool _refreshQueued = false;
   bool _locationRefresh = false;
@@ -360,7 +361,14 @@ class SilentPingStore extends ChangeNotifier {
       } catch (_) {
         syncError = 'Backend unavailable. Working from saved browser data.';
       }
-      if (!_disposed) unawaited(_listenForChanges(endpoint));
+      if (!_disposed) {
+        _syncTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
+          if (isOnline && (publicFinderTag == null || _finderKey != null)) {
+            _refresh();
+          }
+        });
+        unawaited(_listenForChanges(endpoint));
+      }
     }
     if (!_disposed) notifyListeners();
   }
@@ -475,6 +483,7 @@ class SilentPingStore extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _syncTimer?.cancel();
     _events?.close();
     super.dispose();
   }
@@ -614,6 +623,7 @@ class SilentPingStore extends ChangeNotifier {
 
   void toggleOnline() {
     isOnline = !isOnline;
+    if (isOnline && hasBackend) _refresh();
     if (isOnline && offlineQueue.isNotEmpty) {
       flushOfflineQueue();
     } else {
