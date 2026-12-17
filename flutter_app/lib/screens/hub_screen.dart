@@ -15,16 +15,6 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  final _lmNameCtrl = TextEditingController();
-  final _lmZoneCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _lmNameCtrl.dispose();
-    _lmZoneCtrl.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final active = widget.store.pings.where((p) => !p.isResolved).toList();
@@ -105,7 +95,7 @@ class _HubScreenState extends State<HubScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    ping.landmarkName ?? 'GPS Ping',
+                    widget.l10n.tr('finder_report'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   if (ping.hubStatus == 'HELD')
@@ -143,62 +133,6 @@ class _HubScreenState extends State<HubScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.l10n.tr('landmarks'),
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              ...widget.store.landmarks.map(
-                (lm) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    '${lm.name} · ${lm.zone}',
-                    style:
-                        const TextStyle(fontSize: 11, color: AppPalette.muted),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _lmNameCtrl,
-                decoration: InputDecoration(
-                    hintText: widget.l10n.tr('landmark_name'), isDense: true),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _lmZoneCtrl,
-                      decoration: InputDecoration(
-                          hintText: widget.l10n.tr('zone'), isDense: true),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppPalette.pine600,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () {
-                      if (_lmNameCtrl.text.trim().isEmpty ||
-                          _lmZoneCtrl.text.trim().isEmpty) {
-                        return;
-                      }
-                      widget.store
-                          .addLandmark(_lmNameCtrl.text, _lmZoneCtrl.text);
-                      _lmNameCtrl.clear();
-                      _lmZoneCtrl.clear();
-                    },
-                    child: Text(widget.l10n.tr('add')),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

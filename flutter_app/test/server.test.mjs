@@ -59,7 +59,6 @@ test('two clients exchange live messages and verify a private, single-use code',
     await action({ ...submit, capturedAt: Date.now() - 360_000 }, 400);
     await action({ ...submit, proofPhoto: 'bm90LWEtcGhvdG8=' }, 400);
     assert.deepEqual((await (await fetch(stateURL)).json()).pings, []);
-    await action({ ...submit, landmark: 'Unknown landmark' }, 400);
     const { pingId, otp } = await action(submit);
     assert.match(otp, /^\d{6}$/);
     const evidenceURL = `${origin}/api/evidence/${pingId}`;
@@ -68,14 +67,16 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal((await action({ ...submit, action: 'resume' })).otp, otp);
     await action({ ...submit, key: 'cpid-abcdefgh23456789' }, 409);
     await action({ action: 'set-landmark', pingId, key: 'wrong', landmark: 'Lobby' }, 403);
-    await action({ action: 'set-landmark', pingId, key, landmark: null });
+    await action({ action: 'set-landmark', pingId, key, landmark: null }, 400);
     await action({ action: 'set-landmark', pingId, key, landmark: 'Lobby' });
     const response = await fetch(stateURL);
     const visible = await response.json();
     assert.equal(visible.locale, 'te');
     assert.equal(visible.pings[0].otp, '');
     assert.equal(visible.pings[0].clientPingId, '');
-    assert.equal(visible.pings[0].landmarkName, 'Lobby');
+    assert.equal(visible.pings[0].landmarkName, undefined);
+    assert.equal(visible.pings[0].pickupLandmark, 'Lobby');
+    assert.deepEqual(visible.landmarks, []);
     assert.equal(visible.pings[0].hasProofPhoto, true);
     assert.equal(visible.pings[0].proofPhoto, undefined);
     visible.pings[0].isResolved = true;
@@ -112,6 +113,9 @@ test('two clients exchange live messages and verify a private, single-use code',
       const stored = JSON.parse(locationDatabase.prepare('SELECT state FROM workspace').get().state);
       assert.equal(stored.pings[0].liveLocation, undefined);
       assert.equal(stored.pings[0].lat, submit.lat);
+      assert.equal(stored.pings[0].landmarkName, undefined);
+      assert.equal(stored.pings[0].pickupLandmark, undefined);
+      assert.deepEqual(stored.landmarks, []);
     } finally {
       locationDatabase.close();
     }
@@ -138,6 +142,7 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal(verified.state.pings[0].hubStatus, 'COLLECTED');
     assert.equal(verified.state.pings[0].liveLocation, null);
     assert.equal(verified.state.pings[0].landmarkName, null);
+    assert.equal(verified.state.pings[0].pickupLandmark, null);
     assert.equal((await fetch(evidenceURL)).status, 404);
     assert.equal(verified.state.items[0].escrowState, 'released');
     assert.deepEqual(verified.state.messages, []);
@@ -145,7 +150,7 @@ test('two clients exchange live messages and verify a private, single-use code',
     try {
       const stored = JSON.parse(afterHandoff.prepare('SELECT state FROM workspace').get().state);
       assert.deepEqual(stored.messages, []);
-      assert.equal(stored.pings[0].landmarkName, null);
+      assert.equal(stored.pings[0].landmarkName, undefined);
       assert.equal(stored.pings[0].otp, '');
       assert.equal(stored.pings[0].proofPhoto, null);
     } finally {

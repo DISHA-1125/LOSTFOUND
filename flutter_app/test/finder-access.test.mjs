@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRecoveryApi, retainCompletedItemRecord } from '../recovery-api.mjs';
+import { createRecoveryApi, removeSavedLandmarks, retainCompletedItemRecord } from '../recovery-api.mjs';
 
 test('historical cleanup keeps only the selected item’s verified handoff record', () => {
   const item = { id: 'bottle', qrSlug: 'test-bottle', status: 'safe' };
@@ -20,6 +20,10 @@ test('historical cleanup keeps only the selected item’s verified handoff recor
     note: '', otp: '', clientPingId: '' }, unrelated]);
   assert.deepEqual(cleaned.messages, [messages[2]]);
   assert.deepEqual(cleaned.landmarks, state.landmarks);
+  const withoutLandmarks = removeSavedLandmarks(state);
+  assert.deepEqual(withoutLandmarks.landmarks, []);
+  assert.equal(withoutLandmarks.pings[0].landmarkName, undefined);
+  assert.deepEqual(withoutLandmarks.messages, state.messages);
   assert.deepEqual(retainCompletedItemRecord(cleaned, item.qrSlug), cleaned);
 });
 
@@ -74,7 +78,8 @@ test('a public finder sees only the tagged item and their own conversation', asy
   assert.deepEqual(result.body.messages.map(message => message.body), ['first']);
   assert.equal(result.body.pings[0].otp, '');
   assert.equal(result.body.pings[0].clientPingId, '');
-  assert.deepEqual(result.body.landmarkNames, ['Lobby']);
+  assert.deepEqual(result.body.landmarkNames, []);
+  assert.equal(result.body.pings[0].pickupLandmark, null);
   assert.deepEqual(result.body.landmarks, []);
   const visitor = await request('GET', '/api/state', { ...access, key: null });
   assert.equal(visitor.body.items[0].reportClaimed, true);

@@ -1,5 +1,14 @@
 import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 
+export function removeSavedLandmarks(state) {
+  return {
+    ...state,
+    landmarks: [],
+    pings: state.pings.map(({ landmarkName, ...ping }) => ping),
+    offlineQueue: state.offlineQueue.map(({ landmarkName, ...entry }) => entry),
+  };
+}
+
 export function retainCompletedItemRecord(state, slug) {
   const item = state.items.find(item => item.qrSlug === slug && item.status === 'safe');
   if (!item) return null;
@@ -29,6 +38,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
 
   const listeners = new Set();
   const liveLocations = new Map();
+  const pickupLandmarks = new Map();
 
   const locationDuration = 15 * 60_000;
   const codeLifetime = 30 * 60_000;
@@ -115,10 +125,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         }] : [],
         pings, messages: state?.messages.filter(message => ids.has(message.pingId)) ?? [],
         landmarks: [],
-        landmarkNames: item && !completed && pings.some(openReport)
-          ? [...new Set(state.landmarks.map(landmark => landmark.name)
-            .filter(name => typeof name === 'string' && name.trim()))]
-          : [],
+        landmarkNames: [],
       };
     }
     if (state == null) return null;
@@ -126,6 +133,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     const closed = new Set(state.pings.filter(ping => ping.isResolved).map(ping => ping.id));
     return {
       ...state,
+      landmarks: [],
       offlineQueue: [],
       messages: state.messages.filter(message => !closed.has(message.pingId))
         .map(({ pickupCodeExpiresAt, ...message }) => {
@@ -136,13 +144,15 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           expiresAt === pickupCodeExpiresAt && now < expiresAt;
         return { ...message, body: available ? `Pickup code: ${ping.otp}` : 'Pickup code no longer available.' };
       }),
-      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, ...ping }) => {
+      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, landmarkName, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
         const location = ping.isResolved
           ? { lat: null, lng: null, accuracyM: null, landmarkName: null, note: '', photoPath: null }
           : {};
         return { ...ping, ...location, otp: '', clientPingId: '',
+          pickupLandmark: access.kind === 'owner' && openReport(ping) &&
+            pickupLandmarks.get(ping.id)?.expiresAt > now ? pickupLandmarks.get(ping.id).text : null,
           hasProofPhoto: access.kind === 'owner' && openReport(ping) && !!proofPhoto,
           liveLocation: visible ? share.point : null };
       }),
@@ -150,12 +160,18 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
   }
 
   function save(state, revision) {
-    if (saveState.run(JSON.stringify(state), revision).changes !== 1) {
+    if (saveState.run(JSON.stringify(removeSavedLandmarks(state)), revision).changes !== 1) {
       throw new RequestError(412, 'Workspace changed since it was loaded');
     }
     const openPings = new Set(state.pings.filter(ping => !ping.isResolved && !ping.blocked).map(ping => ping.id));
     for (const pingId of liveLocations.keys()) {
       if (!openPings.has(pingId)) removeLocation(pingId);
+    }
+    for (const [pingId, share] of pickupLandmarks) {
+      if (!openPings.has(pingId)) {
+        clearTimeout(share.timer);
+        pickupLandmarks.delete(pingId);
+      }
     }
     publish(revision + 1);
   }
@@ -342,17 +358,12 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         if (state.pings.some(ping => ping.itemId === item.id && openReport(ping))) {
           throw new RequestError(409, 'A finder is already handling this item.');
         }
-        const landmark = state.landmarks.find(entry => entry.name === input.landmark);
-        if (input.landmark && !landmark) {
-          throw new RequestError(400, 'That landmark is unavailable. Choose another or leave it blank.');
-        }
         const proofPhoto = validateProof(input, now);
         ping = {
           id: randomUUID(), itemId: item.id, clientPingId: input.key,
           otp: String(randomInt(100000, 1000000)), expiresAt: now + codeLifetime,
           createdAt: new Date(now).toISOString(), isResolved: false, hubStatus: 'NONE',
           lat: input.lat, lng: input.lng, accuracyM: input.accuracyM, proofPhoto,
-          landmarkName: landmark?.name ?? null,
           note: cleanText(input.note, 280),
         };
         state.pings.unshift(ping);
@@ -373,9 +384,20 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       if (input.action === 'set-landmark') {
         if (!input.key || ping.clientPingId !== input.key) throw new RequestError(403, 'Finder session expired.');
         if (!openReport(ping)) throw new RequestError(409, 'This conversation is closed.');
-        const landmark = state.landmarks.find(entry => entry.name === input.landmark);
-        if (input.landmark != null && !landmark) throw new RequestError(400, 'That landmark is unavailable.');
-        ping.landmarkName = landmark?.name ?? null;
+        const text = cleanText(input.landmark, 180);
+        if (!text) throw new RequestError(400, 'Enter a pickup landmark.');
+        clearTimeout(pickupLandmarks.get(ping.id)?.timer);
+        const share = { text, expiresAt: now + locationDuration };
+        share.timer = setTimeout(() => {
+          if (pickupLandmarks.get(ping.id) === share) {
+            pickupLandmarks.delete(ping.id);
+            publishLocation();
+          }
+        }, locationDuration);
+        share.timer.unref?.();
+        pickupLandmarks.set(ping.id, share);
+        publishLocation();
+        changed = false;
       } else if (input.action === 'share-code') {
         if (!input.key || ping.clientPingId !== input.key) {
           throw new RequestError(403, 'Finder session expired.');

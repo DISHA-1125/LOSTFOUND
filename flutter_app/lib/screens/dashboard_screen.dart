@@ -405,7 +405,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ? widget.l10n.tr(ping.handoffCompleted
                                   ? 'handed_over'
                                   : 'handoff_closed')
-                              : ping.landmarkName ?? widget.l10n.tr('finder_report');
+                              : widget.l10n.tr('finder_report');
                           return DropdownMenuItem(
                               value: ping.id,
                               child: Text(
@@ -427,7 +427,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ? widget.l10n.tr('handed_over')
                           : activePing.isResolved
                               ? widget.l10n.tr('handoff_closed')
-                              : activePing.landmarkName ?? widget.l10n.tr('finder_report'),
+                              : widget.l10n.tr('finder_report'),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -447,6 +447,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
                 if (!activePing.isResolved) ...[
+                  if (activePing.pickupLandmark case final landmark?)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.place_outlined),
+                      title: Text(widget.l10n.tr('dropoff_landmark')),
+                      subtitle: Text(landmark),
+                    ),
                   if (activePing.hasProofPhoto)
                     _FinderProofPhoto(
                       key: ValueKey('proof-${activePing.id}'),

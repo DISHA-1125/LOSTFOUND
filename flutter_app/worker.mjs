@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createRecoveryApi, retainCompletedItemRecord } from './recovery-api.mjs';
+import { createRecoveryApi, removeSavedLandmarks, retainCompletedItemRecord } from './recovery-api.mjs';
 
 const slugPattern = /^[a-zA-Z0-9_-]{3,32}$/;
 const keyPattern = /^cpid-[a-z0-9]{16}$/;
@@ -64,6 +64,15 @@ export class Workspace extends DurableObject {
       this.sql.exec('UPDATE workspace SET state = ?, revision = revision + 1', JSON.stringify(cleaned));
       this.sql.exec('INSERT INTO workspace_maintenance VALUES (?)', name);
       console.info('Bottle completed handoff cleanup applied');
+    });
+    ctx.storage.transactionSync(() => {
+      const name = 'remove-stored-landmarks';
+      if (this.sql.exec('SELECT name FROM workspace_maintenance WHERE name = ?', name).toArray().length) return;
+      const { state } = this.sql.exec('SELECT state FROM workspace').one();
+      const cleaned = removeSavedLandmarks(JSON.parse(state));
+      this.sql.exec('UPDATE workspace SET state = ?, revision = revision + 1', JSON.stringify(cleaned));
+      this.sql.exec('INSERT INTO workspace_maintenance VALUES (?)', name);
+      console.info('Saved landmark cleanup applied');
     });
     this.api = createRecoveryApi(
       { get: () => this.sql.exec('SELECT revision, state FROM workspace').one() },

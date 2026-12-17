@@ -43,6 +43,8 @@ class AppLocalizations {
       'finder_view': 'Finder view',
       'finder_already_claimed': 'A finder is already handling this item.',
       'no_landmark': 'No landmark',
+      'send_landmark': 'Send landmark to owner',
+      'landmark_sent': 'Landmark sent to the owner for 15 minutes.',
       'finder_report': 'Finder report',
       'finder_proof_required': 'Add a photo of the item and your current GPS location to unlock private chat and the pickup code.',
       'upload_proof_photo': 'Upload photo',

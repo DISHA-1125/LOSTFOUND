@@ -72,10 +72,6 @@ class SilentPingStore extends ChangeNotifier {
   Iterable<TrackedItem> get activeItems =>
       items.where((item) => !isHandedOver(item));
 
-  List<String> _finderLandmarkNames = const [];
-  Iterable<String> get finderLandmarkNames => publicFinderTag == null
-      ? landmarks.map((landmark) => landmark.name).toSet()
-      : _finderLandmarkNames;
 
   String handoffQr(PingRecord ping) =>
       'silentping:handoff:${ping.id}:${ping.otp}';
@@ -139,7 +135,7 @@ class SilentPingStore extends ChangeNotifier {
     }
   }
 
-  Future<void> setFinderLandmark(String pingId, String finderKey, String? name) async {
+  Future<void> setFinderLandmark(String pingId, String finderKey, String name) async {
     await _action({
       'action': 'set-landmark',
       'pingId': pingId,
@@ -163,7 +159,6 @@ class SilentPingStore extends ChangeNotifier {
         'accuracyM': ping.accuracyM,
         'capturedAt': gpsCapturedAt!.millisecondsSinceEpoch,
         'proofPhoto': base64Encode(proofPhoto!),
-        'landmark': ping.landmarkName,
         'note': ping.note,
       });
       return (
@@ -414,7 +409,7 @@ class SilentPingStore extends ChangeNotifier {
       if (!_disposed) {
         _syncTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
           if (isOnline && (publicFinderTag == null || _finderKey != null)) {
-            _refresh();
+            _refresh(location: publicFinderTag == null);
           }
         });
         unawaited(_listenForChanges(endpoint));
@@ -539,10 +534,6 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void _restore(Map<String, dynamic> map) {
-    _finderLandmarkNames = (map['landmarkNames'] as List?)
-            ?.whereType<String>()
-            .toList() ??
-        const [];
     if (map['locale'] is String) {
       locale = AppLocale.values.byName(map['locale'] as String);
     }

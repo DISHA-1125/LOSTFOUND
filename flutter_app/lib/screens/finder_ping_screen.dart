@@ -32,11 +32,11 @@ class FinderPingScreen extends StatefulWidget {
 
 class _FinderPingScreenState extends State<FinderPingScreen> {
   final _noteCtrl = TextEditingController();
+  final _pickupLandmarkCtrl = TextEditingController();
   double? _lat;
   double? _lng;
   int? _accuracyM;
   DateTime? _gpsCapturedAt;
-  String? _selectedLandmark;
   String? _photoPath;
   Uint8List? _photoBytes;
   HandoffCode? _handoff;
@@ -82,6 +82,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   void dispose() {
     _expiryTimer?.cancel();
     _noteCtrl.dispose();
+    _pickupLandmarkCtrl.dispose();
     super.dispose();
   }
 
@@ -154,9 +155,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         lat: _lat,
         lng: _lng,
         accuracyM: _accuracyM,
-        landmarkName: widget.store.finderLandmarkNames.contains(_selectedLandmark)
-            ? _selectedLandmark
-            : null,
         note: _noteCtrl.text,
         photoPath: _photoPath,
       ), proofPhoto: _photoBytes, gpsCapturedAt: _gpsCapturedAt);
@@ -188,12 +186,12 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
 
   void _startNewReport() {
     _noteCtrl.clear();
+    _pickupLandmarkCtrl.clear();
     _clientPingId = 'cpid-${widget.store.generateSlug(16)}';
     setState(() {
       _lat = _lng = null;
       _accuracyM = null;
       _gpsCapturedAt = null;
-      _selectedLandmark = null;
       _photoBytes = null;
       _photoPath = null;
     });
@@ -260,10 +258,18 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
           .showSnackBar(SnackBar(content: Text(error.message)));
   }
 
-  Future<void> _setLandmark(String pingId, String? name) async {
+  Future<void> _setLandmark(String pingId) async {
+    final text = _pickupLandmarkCtrl.text.trim();
+    if (text.isEmpty || _settingLandmark) return;
     setState(() => _settingLandmark = true);
     try {
-      await widget.store.setFinderLandmark(pingId, _clientPingId, name);
+      await widget.store.setFinderLandmark(pingId, _clientPingId, text);
+      if (mounted) {
+        _pickupLandmarkCtrl.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(widget.l10n.tr('landmark_sent'))),
+        );
+      }
     } on LiveActionError catch (error) {
       _showError(error);
     } finally {
@@ -319,10 +325,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     final needsProof = widget.store.hasBackend;
     final canSubmit = !_submitting && (!needsProof ||
         (widget.store.isOnline && _photoBytes != null && _gpsCapturedAt != null));
-    final landmarks = widget.store.finderLandmarkNames;
-    final selectedLandmark = landmarks.contains(_selectedLandmark)
-        ? _selectedLandmark
-        : null;
     final expired = handoff?.expiresAt?.isAfter(DateTime.now()) == false;
     return Scaffold(
       backgroundColor: AppPalette.canvas,
@@ -470,25 +472,27 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                     ),
                   ),
                   if (!closed && ping?.blocked != true &&
-                      widget.store.publicFinderTag != null && landmarks.isNotEmpty) ...[
+                      widget.store.publicFinderTag != null) ...[
                     const SizedBox(height: 12),
                     GlassCard(
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey(ping?.landmarkName),
-                        initialValue: landmarks.contains(ping?.landmarkName)
-                            ? ping?.landmarkName
-                            : null,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                            labelText: widget.l10n.tr('dropoff_landmark')),
-                        items: [
-                          DropdownMenuItem(value: '', child: Text(widget.l10n.tr('no_landmark'))),
-                          for (final name in landmarks)
-                            DropdownMenuItem(value: name, child: Text(name)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _pickupLandmarkCtrl,
+                            enabled: !_settingLandmark,
+                            maxLength: 180,
+                            decoration: InputDecoration(
+                              labelText: widget.l10n.tr('dropoff_landmark'),
+                            ),
+                          ),
+                          FilledButton.tonal(
+                            onPressed: _settingLandmark
+                                ? null
+                                : () => _setLandmark(handoff.pingId),
+                            child: Text(widget.l10n.tr('send_landmark')),
+                          ),
                         ],
-                        onChanged: _settingLandmark
-                            ? null
-                            : (name) => _setLandmark(handoff.pingId, name == '' ? null : name),
                       ),
                     ),
                   ],
@@ -621,25 +625,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        if (landmarks.isNotEmpty) ...[
-                          DropdownButtonFormField<String>(
-                            key: ValueKey(selectedLandmark),
-                            initialValue: selectedLandmark,
-                            dropdownColor: AppPalette.surface,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                                labelText: widget.l10n.tr('dropoff_landmark')),
-                            items: [
-                              for (final name in landmarks)
-                                DropdownMenuItem(value: name, child: Text(name)),
-                            ],
-                            onChanged: _submitting
-                                ? null
-                                : (value) =>
-                                    setState(() => _selectedLandmark = value),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
                         TextField(
                           controller: _noteCtrl,
                           maxLength: 280,
