@@ -43,6 +43,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   Timer? _expiryTimer;
   bool _submitting = false;
   bool _sharingCode = false;
+  bool _settingLandmark = false;
   bool _queuedOffline = false;
 
   @override
@@ -249,6 +250,17 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
           .showSnackBar(SnackBar(content: Text(error.message)));
   }
 
+  Future<void> _setLandmark(String pingId, String? name) async {
+    setState(() => _settingLandmark = true);
+    try {
+      await widget.store.setFinderLandmark(pingId, _clientPingId, name);
+    } on LiveActionError catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _settingLandmark = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = widget.store.findBySlug(widget.slug);
@@ -428,6 +440,29 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                       ],
                     ),
                   ),
+                  if (!closed && ping?.blocked != true &&
+                      widget.store.publicFinderTag != null && landmarks.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    GlassCard(
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey(ping?.landmarkName),
+                        initialValue: landmarks.contains(ping?.landmarkName)
+                            ? ping?.landmarkName
+                            : null,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                            labelText: widget.l10n.tr('dropoff_landmark')),
+                        items: [
+                          DropdownMenuItem(value: '', child: Text(widget.l10n.tr('no_landmark'))),
+                          for (final name in landmarks)
+                            DropdownMenuItem(value: name, child: Text(name)),
+                        ],
+                        onChanged: _settingLandmark
+                            ? null
+                            : (name) => _setLandmark(handoff.pingId, name == '' ? null : name),
+                      ),
+                    ),
+                  ],
                   if (!closed &&
                       ping?.blocked != true &&
                       widget.store.hasBackend &&
@@ -457,6 +492,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                   ),
                 ] else if (handedOver)
                   GlassCard(child: Text(widget.l10n.tr('handed_over')))
+                else if (item.reportClaimed)
+                  GlassCard(child: Text(widget.l10n.tr('finder_already_claimed')))
                 else ...[
                   GlassCard(
                     child: Column(

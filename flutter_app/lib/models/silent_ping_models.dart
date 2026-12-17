@@ -14,6 +14,7 @@ class TrackedItem {
     this.escrowState = EscrowState.none,
     this.scanCount = 0,
     this.handedOver = false,
+    this.reportClaimed = false,
   });
 
   final String id;
@@ -26,6 +27,7 @@ class TrackedItem {
   EscrowState escrowState;
   int scanCount;
   final bool handedOver;
+  final bool reportClaimed;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -50,6 +52,7 @@ class TrackedItem {
         escrowState: EscrowState.values.byName((json['escrowState'] as String?) ?? 'none'),
         scanCount: (json['scanCount'] as num?)?.toInt() ?? 0,
         handedOver: json['handedOver'] == true,
+        reportClaimed: json['reportClaimed'] == true,
       );
 }
 

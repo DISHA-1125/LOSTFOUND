@@ -47,9 +47,15 @@ test('a public finder sees only the tagged item and their own conversation', asy
   assert.equal(result.body.pings[0].clientPingId, '');
   assert.deepEqual(result.body.landmarkNames, ['Lobby']);
   assert.deepEqual(result.body.landmarks, []);
+  const visitor = await request('GET', '/api/state', { ...access, key: null });
+  assert.equal(visitor.body.items[0].reportClaimed, true);
+  assert.deepEqual(visitor.body.messages, []);
+  assert.deepEqual(visitor.body.landmarkNames, []);
   const closed = await request('GET', '/api/state', { ...access, key: 'finder-two' });
   assert.equal(closed.body.pings[0].isResolved, true);
   assert.equal(closed.body.pings[0].landmarkName, null);
+  assert.deepEqual(closed.body.messages, []);
+  assert.deepEqual(closed.body.landmarkNames, []);
   assert.deepEqual([closed.body.pings[0].lat, closed.body.pings[0].lng,
     closed.body.pings[0].accuracyM, closed.body.pings[0].liveLocation], [null, null, null, null]);
   assert.equal((await request('GET', '/api/state', { ...access, key: null })).body.pings.length, 0);

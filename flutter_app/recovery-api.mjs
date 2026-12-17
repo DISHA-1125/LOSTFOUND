@@ -25,6 +25,11 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
   const handedOver = (state, item) => item.status === 'safe' &&
     state.pings.some(ping => ping.itemId === item.id && ping.isResolved &&
       ping.hubStatus !== 'ABANDONED');
+  const openReport = ping => !ping.isResolved && !ping.blocked;
+  const reportDetails = {
+    note: '', landmarkName: null, lat: null, lng: null, accuracyM: null,
+    photoPath: null, otp: '', expiresAt: null, failures: 0, lockedUntil: null,
+  };
 
   function publicState(state, access) {
     if (access.kind === 'finder') {
@@ -34,15 +39,18 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         ping => ping.itemId === item.id && ping.clientPingId === access.key,
       ) : [];
       const ids = new Set(pings.map(ping => ping.id));
+      const claimed = item && state.pings.some(ping =>
+        ping.itemId === item.id && openReport(ping));
       state = {
         locale: 'en', items: item ? [{
           id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
           status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
           escrowState: 'none', handedOver: completed,
+          reportClaimed: !!claimed && !pings.some(openReport),
         }] : [],
         pings, messages: state?.messages.filter(message => ids.has(message.pingId)) ?? [],
         landmarks: [],
-        landmarkNames: item && !completed
+        landmarkNames: item && !completed && pings.some(openReport)
           ? [...new Set(state.landmarks.map(landmark => landmark.name)
             .filter(name => typeof name === 'string' && name.trim()))]
           : [],
@@ -50,10 +58,12 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     }
     if (state == null) return null;
     const now = Date.now();
+    const closed = new Set(state.pings.filter(ping => ping.isResolved).map(ping => ping.id));
     return {
       ...state,
       offlineQueue: [],
-      messages: state.messages.map(({ pickupCodeExpiresAt, ...message }) => {
+      messages: state.messages.filter(message => !closed.has(message.pingId))
+        .map(({ pickupCodeExpiresAt, ...message }) => {
         if (pickupCodeExpiresAt == null) return message;
         const ping = state.pings.find(ping => ping.id === message.pingId);
         const expiresAt = ping && (ping.expiresAt ?? Date.parse(ping.createdAt) + codeLifetime);
@@ -65,7 +75,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
         const location = ping.isResolved
-          ? { lat: null, lng: null, accuracyM: null, landmarkName: null }
+          ? { lat: null, lng: null, accuracyM: null, landmarkName: null, note: '', photoPath: null }
           : {};
         return { ...ping, ...location, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
       }),
@@ -228,7 +238,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     let changed = true;
     const now = Date.now();
     if (access.kind === 'finder') {
-      const actions = ['submit', 'resume', 'renew', 'message', 'share-code', 'location-start', 'location-update', 'location-stop'];
+      const actions = ['submit', 'resume', 'renew', 'message', 'share-code', 'set-landmark', 'location-start', 'location-update', 'location-stop'];
       if (!access.key || !actions.includes(input.action) || input.key !== access.key ||
           (input.role != null && input.role !== 'FINDER') ||
           (input.slug != null && input.slug !== access.slug)) {
@@ -256,6 +266,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         }
         if (input.action === 'resume') throw new RequestError(404, 'Finder session not found.');
         if (handedOver(state, item)) throw new RequestError(409, 'This item has already been handed over.');
+        if (state.pings.some(ping => ping.itemId === item.id && openReport(ping))) {
+          throw new RequestError(409, 'A finder is already handling this item.');
+        }
         const landmark = state.landmarks.find(entry => entry.name === input.landmark);
         if (input.landmark && !landmark) {
           throw new RequestError(400, 'That landmark is unavailable. Choose another or leave it blank.');
@@ -282,7 +295,13 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       if (['location-start', 'location-update', 'location-stop'].includes(input.action)) {
         return locationAction(res, state, revision, ping, input, now, access);
       }
-      if (input.action === 'share-code') {
+      if (input.action === 'set-landmark') {
+        if (!input.key || ping.clientPingId !== input.key) throw new RequestError(403, 'Finder session expired.');
+        if (!openReport(ping)) throw new RequestError(409, 'This conversation is closed.');
+        const landmark = state.landmarks.find(entry => entry.name === input.landmark);
+        if (input.landmark != null && !landmark) throw new RequestError(400, 'That landmark is unavailable.');
+        ping.landmarkName = landmark?.name ?? null;
+      } else if (input.action === 'share-code') {
         if (!input.key || ping.clientPingId !== input.key) {
           throw new RequestError(403, 'Finder session expired.');
         }
@@ -338,6 +357,14 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         }
         ping.isResolved = true;
         if (input.role === 'HUB') ping.hubStatus = 'COLLECTED';
+        const cleared = new Set();
+        for (const report of state.pings) {
+          if (report.itemId !== ping.itemId) continue;
+          if (!report.isResolved) report.hubStatus = 'ABANDONED';
+          Object.assign(report, reportDetails, { isResolved: true });
+          cleared.add(report.id);
+        }
+        state.messages = state.messages.filter(message => !cleared.has(message.pingId));
         const item = state.items.find(item => item.id === ping.itemId);
         if (item) {
           item.status = 'safe';

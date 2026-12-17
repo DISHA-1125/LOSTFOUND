@@ -57,6 +57,10 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.match(otp, /^\d{6}$/);
     assert.equal((await action(submit)).pingId, pingId);
     assert.equal((await action({ ...submit, action: 'resume' })).otp, otp);
+    await action({ ...submit, key: 'cpid-abcdefgh23456789' }, 409);
+    await action({ action: 'set-landmark', pingId, key: 'wrong', landmark: 'Lobby' }, 403);
+    await action({ action: 'set-landmark', pingId, key, landmark: null });
+    await action({ action: 'set-landmark', pingId, key, landmark: 'Lobby' });
     const response = await fetch(stateURL);
     const visible = await response.json();
     assert.equal(visible.locale, 'te');
@@ -124,7 +128,16 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal(verified.state.pings[0].liveLocation, null);
     assert.equal(verified.state.pings[0].landmarkName, null);
     assert.equal(verified.state.items[0].escrowState, 'released');
-    assert.equal(verified.state.messages.at(-1).body, 'Pickup code no longer available.');
+    assert.deepEqual(verified.state.messages, []);
+    const afterHandoff = new DatabaseSync(databasePath);
+    try {
+      const stored = JSON.parse(afterHandoff.prepare('SELECT state FROM workspace').get().state);
+      assert.deepEqual(stored.messages, []);
+      assert.equal(stored.pings[0].landmarkName, null);
+      assert.equal(stored.pings[0].otp, '');
+    } finally {
+      afterHandoff.close();
+    }
     await action(shareCode, 409);
     await action(verify, 409);
     await action({ ...owner, id: 'msg-2345abcdefgh6789' }, 409);
@@ -148,7 +161,7 @@ test('two clients exchange live messages and verify a private, single-use code',
     const database = new DatabaseSync(databasePath);
     try {
       const raw = JSON.parse(database.prepare('SELECT state FROM workspace').get().state);
-      raw.pings.find(ping => ping.id === second.pingId).expiresAt = Date.now() - 1;
+      raw.pings.find(ping => ping.id === second.pingId).expiresAt = Date.now() - 60_000;
       database.prepare('UPDATE workspace SET state = ?').run(JSON.stringify(raw));
     } finally {
       database.close();

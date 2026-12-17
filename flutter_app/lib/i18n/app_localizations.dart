@@ -41,6 +41,8 @@ class AppLocalizations {
       'handed_over': 'Handed over',
       'owner_preview': 'Owner preview',
       'finder_view': 'Finder view',
+      'finder_already_claimed': 'A finder is already handling this item.',
+      'no_landmark': 'No landmark',
       'finder_report': 'Finder report',
       'finder_scan_hint': 'The finder can scan this tag to report the item.',
       'location_note_fallback': 'Location unavailable. Add a pickup note instead.',

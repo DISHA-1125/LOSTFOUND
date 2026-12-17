@@ -138,6 +138,15 @@ class SilentPingStore extends ChangeNotifier {
     }
   }
 
+  Future<void> setFinderLandmark(String pingId, String finderKey, String? name) async {
+    await _action({
+      'action': 'set-landmark',
+      'pingId': pingId,
+      'key': finderKey,
+      'landmark': name,
+    });
+  }
+
   Future<HandoffCode?> submitLivePing(QueuedPing ping) async {
     if (hasBackend && isOnline) {
       final data = await _action({
