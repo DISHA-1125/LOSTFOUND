@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRecoveryApi } from '../recovery-api.mjs';
+import { createRecoveryApi, retainCompletedItemRecord } from '../recovery-api.mjs';
+
+test('historical cleanup keeps only the selected item’s verified handoff record', () => {
+  const item = { id: 'bottle', qrSlug: 'test-bottle', status: 'safe' };
+  const completed = { id: 'verified', itemId: item.id, isResolved: true, hubStatus: 'NONE',
+    createdAt: '2026-12-16T04:59:00Z', note: 'Pickup details', landmarkName: 'Lobby',
+    lat: 12, lng: 76, clientPingId: 'old-finder', otp: '123456' };
+  const duplicate = { id: 'old-report', itemId: item.id, note: 'Old pickup details' };
+  const unrelated = { id: 'other-report', itemId: 'other', note: 'Keep this report' };
+  const messages = [completed, duplicate, unrelated].map(ping => ({ pingId: ping.id, body: ping.note }));
+  const state = { items: [item], pings: [completed, duplicate, unrelated], messages,
+    landmarks: [{ name: 'Lobby' }], offlineQueue: [] };
+  assert.equal(retainCompletedItemRecord(state, 'different-tag'), null);
+  assert.equal(retainCompletedItemRecord({ ...state, items: [{ ...item, status: 'lost' }] }, item.qrSlug), null);
+  const cleaned = retainCompletedItemRecord(state, item.qrSlug);
+  assert.deepEqual(cleaned.pings, [{ id: completed.id, itemId: item.id,
+    createdAt: completed.createdAt, isResolved: true, hubStatus: 'NONE',
+    note: '', otp: '', clientPingId: '' }, unrelated]);
+  assert.deepEqual(cleaned.messages, [messages[2]]);
+  assert.deepEqual(cleaned.landmarks, state.landmarks);
+  assert.deepEqual(retainCompletedItemRecord(cleaned, item.qrSlug), cleaned);
+});
 
 test('a public finder sees only the tagged item and their own conversation', async () => {
   const items = [

@@ -1,5 +1,26 @@
 import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 
+export function retainCompletedItemRecord(state, slug) {
+  const item = state.items.find(item => item.qrSlug === slug && item.status === 'safe');
+  if (!item) return null;
+  const reports = state.pings.filter(ping => ping.itemId === item.id);
+  const completed = reports.find(ping => ping.isResolved && ping.hubStatus !== 'ABANDONED');
+  if (!completed) return null;
+  const ids = new Set(reports.map(ping => ping.id));
+  return {
+    ...state,
+    pings: state.pings.flatMap(ping => {
+      if (ping.id === completed.id) {
+        return [{ id: ping.id, itemId: ping.itemId, createdAt: ping.createdAt,
+          isResolved: true, hubStatus: ping.hubStatus, note: '', otp: '', clientPingId: '' }];
+      }
+      return ids.has(ping.id) ? [] : [ping];
+    }),
+    messages: state.messages.filter(message => !ids.has(message.pingId)),
+    offlineQueue: state.offlineQueue.filter(entry => entry.qrSlug !== slug),
+  };
+}
+
 export function createRecoveryApi(readState, saveState, locationLease = 25_000) {
   function reply(res, status, body, headers = {}) {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });

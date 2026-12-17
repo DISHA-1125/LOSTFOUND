@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createRecoveryApi } from './recovery-api.mjs';
+import { createRecoveryApi, retainCompletedItemRecord } from './recovery-api.mjs';
 
 const slugPattern = /^[a-zA-Z0-9_-]{3,32}$/;
 const keyPattern = /^cpid-[a-z0-9]{16}$/;
@@ -54,6 +54,17 @@ export class Workspace extends DurableObject {
     this.sql.exec('INSERT INTO workspace SELECT 0, ? WHERE NOT EXISTS (SELECT 1 FROM workspace)',
       JSON.stringify({ locale: 'en', items: [], pings: [], messages: [], offlineQueue: [], landmarks: [] }));
     this.sql.exec('CREATE TABLE IF NOT EXISTS failed_logins (client TEXT PRIMARY KEY, attempts INTEGER, until INTEGER)');
+    ctx.storage.transactionSync(() => {
+      const name = 'bottle-completed-handoff-cleanup';
+      this.sql.exec('CREATE TABLE IF NOT EXISTS workspace_maintenance (name TEXT PRIMARY KEY)');
+      if (this.sql.exec('SELECT name FROM workspace_maintenance WHERE name = ?', name).toArray().length) return;
+      const { state } = this.sql.exec('SELECT state FROM workspace').one();
+      const cleaned = retainCompletedItemRecord(JSON.parse(state), 'tvs3g2');
+      if (!cleaned) return;
+      this.sql.exec('UPDATE workspace SET state = ?, revision = revision + 1', JSON.stringify(cleaned));
+      this.sql.exec('INSERT INTO workspace_maintenance VALUES (?)', name);
+      console.info('Bottle completed handoff cleanup applied');
+    });
     this.api = createRecoveryApi(
       { get: () => this.sql.exec('SELECT revision, state FROM workspace').one() },
       { run: (state, revision) => ({ changes: this.sql.exec(
