@@ -71,6 +71,11 @@ class SilentPingStore extends ChangeNotifier {
   Iterable<TrackedItem> get activeItems =>
       items.where((item) => !isHandedOver(item));
 
+  List<String> _finderLandmarkNames = const [];
+  Iterable<String> get finderLandmarkNames => publicFinderTag == null
+      ? landmarks.map((landmark) => landmark.name).toSet()
+      : _finderLandmarkNames;
+
   String handoffQr(PingRecord ping) =>
       'silentping:handoff:${ping.id}:${ping.otp}';
 
@@ -511,6 +516,10 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void _restore(Map<String, dynamic> map) {
+    _finderLandmarkNames = (map['landmarkNames'] as List?)
+            ?.whereType<String>()
+            .toList() ??
+        const [];
     if (map['locale'] is String) {
       locale = AppLocale.values.byName(map['locale'] as String);
     }

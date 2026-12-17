@@ -343,13 +343,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     value: activePing.id,
                     isExpanded: true,
                     items: itemPings
-                        .map((ping) => DropdownMenuItem(
+                        .map((ping) {
+                          final label = ping.isResolved
+                              ? widget.l10n.tr(ping.handoffCompleted
+                                  ? 'handed_over'
+                                  : 'handoff_closed')
+                              : ping.landmarkName ?? widget.l10n.tr('finder_report');
+                          return DropdownMenuItem(
                               value: ping.id,
                               child: Text(
-                                  '${ping.landmarkName ?? 'Finder report'} · '
+                                  '$label · '
                                   '${MaterialLocalizations.of(context).formatShortDate(ping.createdAt.toLocal())} '
                                   '${TimeOfDay.fromDateTime(ping.createdAt.toLocal()).format(context)}'),
-                            ))
+                            );
+                        })
                         .toList(),
                     onChanged: (id) => setState(() {
                       _selectedPingId = id;
@@ -361,7 +368,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Text(
                       activePing.handoffCompleted
                           ? widget.l10n.tr('handed_over')
-                          : activePing.landmarkName ?? 'GPS Ping',
+                          : activePing.isResolved
+                              ? widget.l10n.tr('handoff_closed')
+                              : activePing.landmarkName ?? widget.l10n.tr('finder_report'),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

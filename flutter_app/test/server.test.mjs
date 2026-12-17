@@ -28,7 +28,8 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal((await fetch(`${origin}/scan`)).status, 200);
     const json = { 'content-type': 'application/json' };
     const state = {
-      locale: 'te', offlineQueue: [], pings: [], messages: [], landmarks: [],
+      locale: 'te', offlineQueue: [], pings: [], messages: [],
+      landmarks: [{ id: 'lobby', name: 'Lobby' }],
       items: [{ id: 'bag', qrSlug: 'demo-bag', status: 'lost', escrowState: 'locked' }],
     };
     const initial = await fetch(stateURL);
@@ -50,7 +51,8 @@ test('two clients exchange live messages and verify a private, single-use code',
       return result;
     }
     const key = 'cpid-23456789abcdefgh';
-    const submit = { action: 'submit', slug: 'demo-bag', key };
+    const submit = { action: 'submit', slug: 'demo-bag', key, landmark: 'Lobby' };
+    await action({ ...submit, landmark: 'Unknown landmark' }, 400);
     const { pingId, otp } = await action(submit);
     assert.match(otp, /^\d{6}$/);
     assert.equal((await action(submit)).pingId, pingId);
@@ -60,6 +62,7 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal(visible.locale, 'te');
     assert.equal(visible.pings[0].otp, '');
     assert.equal(visible.pings[0].clientPingId, '');
+    assert.equal(visible.pings[0].landmarkName, 'Lobby');
     visible.pings[0].isResolved = true;
     visible.pings[0].hubStatus = 'COLLECTED';
     await fetch(stateURL, { method: 'PUT', headers: {
@@ -119,6 +122,7 @@ test('two clients exchange live messages and verify a private, single-use code',
     const verified = await action(verify);
     assert.equal(verified.state.pings[0].hubStatus, 'COLLECTED');
     assert.equal(verified.state.pings[0].liveLocation, null);
+    assert.equal(verified.state.pings[0].landmarkName, null);
     assert.equal(verified.state.items[0].escrowState, 'released');
     assert.equal(verified.state.messages.at(-1).body, 'Pickup code no longer available.');
     await action(shareCode, 409);

@@ -29,6 +29,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
   function publicState(state, access) {
     if (access.kind === 'finder') {
       const item = state?.items.find(item => item.qrSlug === access.slug);
+      const completed = item && handedOver(state, item);
       const pings = item && access.key ? state.pings.filter(
         ping => ping.itemId === item.id && ping.clientPingId === access.key,
       ) : [];
@@ -37,10 +38,14 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         locale: 'en', items: item ? [{
           id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
           status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
-          escrowState: 'none', handedOver: handedOver(state, item),
+          escrowState: 'none', handedOver: completed,
         }] : [],
         pings, messages: state?.messages.filter(message => ids.has(message.pingId)) ?? [],
         landmarks: [],
+        landmarkNames: item && !completed
+          ? [...new Set(state.landmarks.map(landmark => landmark.name)
+            .filter(name => typeof name === 'string' && name.trim()))]
+          : [],
       };
     }
     if (state == null) return null;
@@ -59,7 +64,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
-        const location = ping.isResolved ? { lat: null, lng: null, accuracyM: null } : {};
+        const location = ping.isResolved
+          ? { lat: null, lng: null, accuracyM: null, landmarkName: null }
+          : {};
         return { ...ping, ...location, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
       }),
     };
@@ -249,6 +256,10 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         }
         if (input.action === 'resume') throw new RequestError(404, 'Finder session not found.');
         if (handedOver(state, item)) throw new RequestError(409, 'This item has already been handed over.');
+        const landmark = state.landmarks.find(entry => entry.name === input.landmark);
+        if (input.landmark && !landmark) {
+          throw new RequestError(400, 'That landmark is unavailable. Choose another or leave it blank.');
+        }
         ping = {
           id: randomUUID(), itemId: item.id, clientPingId: input.key,
           otp: String(randomInt(100000, 1000000)), expiresAt: now + codeLifetime,
@@ -256,7 +267,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           lat: Number.isFinite(input.lat) && Math.abs(input.lat) <= 90 ? input.lat : null,
           lng: Number.isFinite(input.lng) && Math.abs(input.lng) <= 180 ? input.lng : null,
           accuracyM: Number.isSafeInteger(input.accuracyM) && input.accuracyM >= 0 ? input.accuracyM : null,
-          landmarkName: state.landmarks.find(l => l.name === input.landmark)?.name ?? null,
+          landmarkName: landmark?.name ?? null,
           note: cleanText(input.note, 280),
         };
         state.pings.unshift(ping);

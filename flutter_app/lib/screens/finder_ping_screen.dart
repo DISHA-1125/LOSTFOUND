@@ -105,8 +105,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Location unavailable. You can select a landmark.')),
+        SnackBar(
+          content: Text(widget.l10n.tr('location_note_fallback')),
+        ),
       );
     }
   }
@@ -143,7 +144,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         lat: _lat,
         lng: _lng,
         accuracyM: _accuracyM,
-        landmarkName: _selectedLandmark,
+        landmarkName: widget.store.finderLandmarkNames.contains(_selectedLandmark)
+            ? _selectedLandmark
+            : null,
         note: _noteCtrl.text,
         photoPath: _photoPath,
       ));
@@ -291,6 +294,10 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     final closed = ping?.isResolved == true;
     final handedOver = widget.store.isHandedOver(item);
     final ownerView = widget.store.isOwnerWorkspace;
+    final landmarks = widget.store.finderLandmarkNames;
+    final selectedLandmark = landmarks.contains(_selectedLandmark)
+        ? _selectedLandmark
+        : null;
     final expired = handoff?.expiresAt?.isAfter(DateTime.now()) == false;
     return Scaffold(
       backgroundColor: AppPalette.canvas,
@@ -492,26 +499,25 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                         Text(widget.l10n.tr('found_question'),
                             style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedLandmark,
-                          dropdownColor: AppPalette.surface,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                              labelText: widget.l10n.tr('dropoff_landmark')),
-                          items: widget.store.landmarks
-                              .map((landmark) => landmark.name)
-                              .toSet()
-                              .map(
-                                (name) => DropdownMenuItem(
-                                    value: name, child: Text(name)),
-                              )
-                              .toList(),
-                          onChanged: _submitting
-                              ? null
-                              : (value) =>
-                                  setState(() => _selectedLandmark = value),
-                        ),
-                        const SizedBox(height: 8),
+                        if (landmarks.isNotEmpty) ...[
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(selectedLandmark),
+                            initialValue: selectedLandmark,
+                            dropdownColor: AppPalette.surface,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                                labelText: widget.l10n.tr('dropoff_landmark')),
+                            items: [
+                              for (final name in landmarks)
+                                DropdownMenuItem(value: name, child: Text(name)),
+                            ],
+                            onChanged: _submitting
+                                ? null
+                                : (value) =>
+                                    setState(() => _selectedLandmark = value),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         TextField(
                           controller: _noteCtrl,
                           maxLength: 280,

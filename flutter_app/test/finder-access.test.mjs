@@ -10,10 +10,11 @@ test('a public finder sees only the tagged item and their own conversation', asy
   const pings = [
     { id: 'first', itemId: 'bag', clientPingId: 'finder-one', otp: '123456' },
     { id: 'second', itemId: 'bag', clientPingId: 'finder-two', otp: '456789',
-      isResolved: true, lat: 12, lng: 76, accuracyM: 10 },
+      isResolved: true, lat: 12, lng: 76, accuracyM: 10, landmarkName: 'Lobby' },
   ];
   const messages = pings.map(ping => ({ pingId: ping.id, body: ping.id }));
-  const state = JSON.stringify({ locale: 'en', items, pings, messages, landmarks: [], offlineQueue: [] });
+  const landmarks = [{ name: 'Lobby', zone: 'Reception', lat: 12, lng: 76 }];
+  const state = JSON.stringify({ locale: 'en', items, pings, messages, landmarks, offlineQueue: [] });
   const api = createRecoveryApi({ get: () => ({ revision: 1, state }) }, {
     run() { throw new Error('This test must not write the workspace.'); },
   });
@@ -44,8 +45,11 @@ test('a public finder sees only the tagged item and their own conversation', asy
   assert.deepEqual(result.body.messages.map(message => message.body), ['first']);
   assert.equal(result.body.pings[0].otp, '');
   assert.equal(result.body.pings[0].clientPingId, '');
+  assert.deepEqual(result.body.landmarkNames, ['Lobby']);
+  assert.deepEqual(result.body.landmarks, []);
   const closed = await request('GET', '/api/state', { ...access, key: 'finder-two' });
   assert.equal(closed.body.pings[0].isResolved, true);
+  assert.equal(closed.body.pings[0].landmarkName, null);
   assert.deepEqual([closed.body.pings[0].lat, closed.body.pings[0].lng,
     closed.body.pings[0].accuracyM, closed.body.pings[0].liveLocation], [null, null, null, null]);
   assert.equal((await request('GET', '/api/state', { ...access, key: null })).body.pings.length, 0);
