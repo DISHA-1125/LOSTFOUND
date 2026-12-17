@@ -55,6 +55,7 @@ class AppLocalizations {
       'item_description': 'Item description',
       'finder_visible_details': 'Anyone who scans the tag can see these details.',
       'finder_scan_hint': 'The finder can scan this tag to report the item.',
+      'finder_private_browser_hint': 'To test the finder form, open the item link in a private browser tab.',
       'location_note_fallback': 'Location unavailable. Add a pickup note instead.',
       'finder_gps_retry': 'Location unavailable. Allow location access and try again.',
       'finder_connect_to_report': 'Connect to submit report',

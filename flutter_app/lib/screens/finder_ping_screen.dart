@@ -351,6 +351,22 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                     child: Column(children: [
                       RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 156),
                       Text(widget.l10n.tr(handedOver ? 'handed_over' : 'finder_scan_hint')),
+                      if (!handedOver) ...[
+                        Text(widget.l10n.tr('finder_private_browser_hint'),
+                            textAlign: TextAlign.center),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(
+                                text: widget.store.itemQr(item.qrSlug)));
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(widget.l10n.tr('item_link_copied')),
+                            ));
+                          },
+                          icon: const Icon(Icons.link),
+                          label: Text(widget.l10n.tr('copy_item_link')),
+                        ),
+                      ],
                     ]),
                   )
                 else if (_queuedOffline)
