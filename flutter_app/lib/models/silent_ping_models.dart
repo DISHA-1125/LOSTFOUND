@@ -162,6 +162,7 @@ class PingRecord {
     this.landmarkName,
     this.note = '',
     this.photoPath,
+    this.hasProofPhoto = false,
     this.isResolved = false,
     this.blocked = false,
     this.hubStatus = 'NONE',
@@ -179,6 +180,7 @@ class PingRecord {
   final String? landmarkName;
   final String note;
   final String? photoPath;
+  final bool hasProofPhoto;
   bool isResolved;
   bool get handoffCompleted => isResolved && hubStatus != 'ABANDONED';
   bool blocked;
@@ -214,6 +216,7 @@ class PingRecord {
         landmarkName: json['landmarkName'] as String?,
         note: (json['note'] as String?) ?? '',
         photoPath: json['photoPath'] as String?,
+        hasProofPhoto: json['hasProofPhoto'] == true,
         isResolved: (json['isResolved'] as bool?) ?? false,
         blocked: (json['blocked'] as bool?) ?? false,
         hubStatus: (json['hubStatus'] as String?) ?? 'NONE',

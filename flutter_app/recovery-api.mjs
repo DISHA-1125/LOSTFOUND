@@ -49,8 +49,51 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
   const openReport = ping => !ping.isResolved && !ping.blocked;
   const reportDetails = {
     note: '', landmarkName: null, lat: null, lng: null, accuracyM: null,
-    photoPath: null, otp: '', expiresAt: null, failures: 0, lockedUntil: null,
+    photoPath: null, proofPhoto: null, otp: '', expiresAt: null, failures: 0, lockedUntil: null,
   };
+
+  function photoDimensions(bytes) {
+    if (bytes.length >= 45 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) &&
+        bytes.toString('ascii', 12, 16) === 'IHDR' && bytes.toString('ascii', bytes.length - 8, bytes.length - 4) === 'IEND') {
+      return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    }
+    if (bytes.length < 16 || bytes[0] !== 0xff || bytes[1] !== 0xd8 ||
+        bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return [];
+    for (let offset = 2; offset + 4 < bytes.length;) {
+      if (bytes[offset++] !== 0xff) break;
+      while (bytes[offset] === 0xff) offset++;
+      const marker = bytes[offset++];
+      if (marker === 0xda || offset + 2 > bytes.length) break;
+      const length = bytes.readUInt16BE(offset);
+      if (length < 2 || offset + length > bytes.length) break;
+      if ([0xc0, 0xc1, 0xc2].includes(marker) && length >= 8) {
+        return [bytes.readUInt16BE(offset + 5), bytes.readUInt16BE(offset + 3)];
+      }
+      offset += length;
+    }
+    return [];
+  }
+
+  function validateProof(input, now) {
+    if (!Number.isFinite(input.lat) || Math.abs(input.lat) > 90 ||
+        !Number.isFinite(input.lng) || Math.abs(input.lng) > 180 ||
+        !Number.isSafeInteger(input.accuracyM) || input.accuracyM < 0 ||
+        !Number.isSafeInteger(input.capturedAt) || input.capturedAt > now + 15_000 ||
+        now - input.capturedAt > 5 * 60_000) {
+      throw new RequestError(400, 'Capture a fresh GPS location before reporting this item.');
+    }
+    const photo = input.proofPhoto;
+    if (typeof photo !== 'string' || photo.length > 360_000 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) {
+      throw new RequestError(400, 'Add a JPEG or PNG photo under 270 KB.');
+    }
+    const bytes = Buffer.from(photo, 'base64');
+    const [width, height] = photoDimensions(bytes);
+    if (bytes.toString('base64') !== photo || !width || !height || width > 4096 || height > 4096) {
+      throw new RequestError(400, 'Add a valid JPEG or PNG photo.');
+    }
+    return photo;
+  }
 
   function publicState(state, access) {
     if (access.kind === 'finder') {
@@ -92,13 +135,15 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           expiresAt === pickupCodeExpiresAt && now < expiresAt;
         return { ...message, body: available ? `Pickup code: ${ping.otp}` : 'Pickup code no longer available.' };
       }),
-      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, ...ping }) => {
+      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
         const location = ping.isResolved
           ? { lat: null, lng: null, accuracyM: null, landmarkName: null, note: '', photoPath: null }
           : {};
-        return { ...ping, ...location, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
+        return { ...ping, ...location, otp: '', clientPingId: '',
+          hasProofPhoto: access.kind === 'owner' && openReport(ping) && !!proofPhoto,
+          liveLocation: visible ? share.point : null };
       }),
     };
   }
@@ -294,17 +339,19 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         if (input.landmark && !landmark) {
           throw new RequestError(400, 'That landmark is unavailable. Choose another or leave it blank.');
         }
+        const proofPhoto = validateProof(input, now);
         ping = {
           id: randomUUID(), itemId: item.id, clientPingId: input.key,
           otp: String(randomInt(100000, 1000000)), expiresAt: now + codeLifetime,
           createdAt: new Date(now).toISOString(), isResolved: false, hubStatus: 'NONE',
-          lat: Number.isFinite(input.lat) && Math.abs(input.lat) <= 90 ? input.lat : null,
-          lng: Number.isFinite(input.lng) && Math.abs(input.lng) <= 180 ? input.lng : null,
-          accuracyM: Number.isSafeInteger(input.accuracyM) && input.accuracyM >= 0 ? input.accuracyM : null,
+          lat: input.lat, lng: input.lng, accuracyM: input.accuracyM, proofPhoto,
           landmarkName: landmark?.name ?? null,
           note: cleanText(input.note, 280),
         };
         state.pings.unshift(ping);
+        if (Buffer.byteLength(JSON.stringify(state)) > 1_850_000) {
+          throw new RequestError(503, 'Photo storage is temporarily full. Try again after pending handoffs are completed.');
+        }
         item.status = 'foundPending';
       } else {
         changed = false;
@@ -414,6 +461,14 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       }
       if (pathname === '/api/events' && req.method === 'GET') return subscribe(res);
       if (pathname === '/api/actions' && req.method === 'POST') return await act(req, res, access);
+      const evidence = /^\/api\/evidence\/([a-f0-9-]+)$/.exec(pathname);
+      if (evidence && req.method === 'GET') {
+        if (access.kind !== 'owner') throw new RequestError(403, 'Owner access required.');
+        const state = JSON.parse(readState.get().state);
+        const report = state?.pings.find(ping => ping.id === evidence[1] && openReport(ping));
+        if (!report?.proofPhoto) throw new RequestError(404, 'Photo not available.');
+        return reply(res, 200, { photo: report.proofPhoto });
+      }
       if (pathname === '/api/state') {
         if (req.method === 'PUT') {
           if (access.kind === 'finder') throw new RequestError(403, 'Owner access required.');

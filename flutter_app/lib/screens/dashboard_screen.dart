@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
@@ -390,6 +392,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
                 if (!activePing.isResolved) ...[
+                  if (activePing.hasProofPhoto)
+                    _FinderProofPhoto(
+                      key: ValueKey('proof-${activePing.id}'),
+                      store: widget.store,
+                      pingId: activePing.id,
+                      label: widget.l10n.tr('finder_proof_photo'),
+                    ),
                   if (activePing.liveLocation case final location?)
                     LiveLocationDetails(
                         key: ValueKey(activePing.id), location: location)
@@ -428,6 +437,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _FinderProofPhoto extends StatefulWidget {
+  const _FinderProofPhoto({super.key, required this.store,
+    required this.pingId, required this.label});
+
+  final SilentPingStore store;
+  final String pingId;
+  final String label;
+
+  @override
+  State<_FinderProofPhoto> createState() => _FinderProofPhotoState();
+}
+
+class _FinderProofPhotoState extends State<_FinderProofPhoto> {
+  late Future<Uint8List> _photo = widget.store.fetchProofPhoto(widget.pingId);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: FutureBuilder<Uint8List>(
+        future: _photo,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return TextButton.icon(
+              onPressed: () => setState(() {
+                _photo = widget.store.fetchProofPhoto(widget.pingId);
+              }),
+              icon: const Icon(Icons.refresh),
+              label: Text(widget.label),
+            );
+          }
+          if (!snapshot.hasData) return const LinearProgressIndicator();
+          return Image.memory(snapshot.data!, semanticLabel: widget.label,
+              height: 180, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Text(widget.label));
+        },
+      ),
     );
   }
 }

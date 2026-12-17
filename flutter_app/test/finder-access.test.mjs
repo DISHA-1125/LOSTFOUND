@@ -56,6 +56,7 @@ test('a public finder sees only the tagged item and their own conversation', asy
   }
 
   const access = { kind: 'finder', slug: 'bag-tag', key: 'finder-one' };
+  assert.equal((await request('GET', '/api/evidence/00000000-0000-4000-8000-000000000000', access)).status, 403);
   assert.equal((await request('POST', '/api/actions', { ...access, ownerSignedIn: true }, {
     action: 'submit', slug: 'bag-tag', key: access.key,
   })).status, 403);

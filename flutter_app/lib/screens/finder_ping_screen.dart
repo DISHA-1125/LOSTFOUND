@@ -35,6 +35,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   double? _lat;
   double? _lng;
   int? _accuracyM;
+  DateTime? _gpsCapturedAt;
   String? _selectedLandmark;
   String? _photoPath;
   Uint8List? _photoBytes;
@@ -102,6 +103,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         _lat = pos.latitude;
         _lng = pos.longitude;
         _accuracyM = pos.accuracy.round();
+        _gpsCapturedAt = pos.timestamp;
       });
     } catch (_) {
       if (!mounted) return;
@@ -113,24 +115,29 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     }
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhoto(ImageSource source) async {
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1280,
-        imageQuality: 72,
+        source: source,
+        maxWidth: 960,
+        maxHeight: 960,
+        imageQuality: 60,
       );
       if (picked != null) {
         final bytes = await picked.readAsBytes();
         if (!mounted) return;
+        if (bytes.length > 270000) {
+          _showError(const LiveActionError('Photo too large. Choose a JPEG or PNG under 270 KB.'));
+          return;
+        }
         setState(() {
           _photoPath = picked.path;
           _photoBytes = bytes;
         });
       }
     } catch (_) {
-      // Camera unavailable
+      _showError(const LiveActionError('Could not open the photo. Try taking a new picture.'));
     }
   }
 
@@ -150,7 +157,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
             : null,
         note: _noteCtrl.text,
         photoPath: _photoPath,
-      ));
+      ), proofPhoto: _photoBytes, gpsCapturedAt: _gpsCapturedAt);
       if (result != null || !widget.store.isOnline) {
         unawaited(widget.store
             .rememberFinderSession(widget.slug, _clientPingId)
@@ -183,6 +190,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     setState(() {
       _lat = _lng = null;
       _accuracyM = null;
+      _gpsCapturedAt = null;
       _selectedLandmark = null;
       _photoBytes = null;
       _photoPath = null;
@@ -535,6 +543,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                       children: [
                         Text(widget.l10n.tr('found_question'),
                             style: Theme.of(context).textTheme.titleLarge),
+                        if (widget.store.hasBackend)
+                          Text(widget.l10n.tr('finder_proof_required')),
                         const SizedBox(height: 8),
                         if (landmarks.isNotEmpty) ...[
                           DropdownButtonFormField<String>(
@@ -586,16 +596,22 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                                           _lat = null;
                                           _lng = null;
                                           _accuracyM = null;
+                                          _gpsCapturedAt = null;
                                         }),
                               ),
-                            if (!widget.store.hasBackend)
-                              TextButton.icon(
-                                onPressed: _submitting ? null : _pickPhoto,
+                            TextButton.icon(
+                                onPressed: _submitting ? null : () => _pickPhoto(ImageSource.camera),
                                 icon: const Icon(Icons.camera_alt_outlined,
                                     size: 16),
                                 label: Text(_photoPath == null
                                     ? 'Add photo'
                                     : 'Retake photo'),
+                              ),
+                            if (widget.store.hasBackend)
+                              TextButton.icon(
+                                onPressed: _submitting ? null : () => _pickPhoto(ImageSource.gallery),
+                                icon: const Icon(Icons.upload_file_outlined),
+                                label: Text(widget.l10n.tr('upload_proof_photo')),
                               ),
                             if (_photoBytes case final bytes?)
                               ClipRRect(
@@ -610,7 +626,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           width: double.infinity,
                           height: 48,
                           child: FilledButton(
-                            onPressed: _submitting ? null : () => _submit(item),
+                            onPressed: _submitting || (widget.store.hasBackend &&
+                                    (!widget.store.isOnline || _photoBytes == null || _gpsCapturedAt == null))
+                                ? null : () => _submit(item),
                             child: Text(widget.store.isOnline
                                 ? widget.l10n.tr('report_found')
                                 : widget.l10n.tr('queue_offline')),

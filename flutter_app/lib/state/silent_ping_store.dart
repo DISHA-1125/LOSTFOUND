@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -147,7 +148,11 @@ class SilentPingStore extends ChangeNotifier {
     });
   }
 
-  Future<HandoffCode?> submitLivePing(QueuedPing ping) async {
+  Future<HandoffCode?> submitLivePing(QueuedPing ping,
+      {List<int>? proofPhoto, DateTime? gpsCapturedAt}) async {
+    if (hasBackend && (!isOnline || proofPhoto == null || gpsCapturedAt == null)) {
+      throw const LiveActionError('Connect and attach a photo and fresh GPS location to report this item.');
+    }
     if (hasBackend && isOnline) {
       final data = await _action({
         'action': 'submit',
@@ -156,6 +161,8 @@ class SilentPingStore extends ChangeNotifier {
         'lat': ping.lat,
         'lng': ping.lng,
         'accuracyM': ping.accuracyM,
+        'capturedAt': gpsCapturedAt!.millisecondsSinceEpoch,
+        'proofPhoto': base64Encode(proofPhoto!),
         'landmark': ping.landmarkName,
         'note': ping.note,
       });
@@ -179,6 +186,13 @@ class SilentPingStore extends ChangeNotifier {
     return local == null
         ? null
         : (pingId: local.id, otp: local.otp, expiresAt: null);
+  }
+
+  Future<Uint8List> fetchProofPhoto(String pingId) async {
+    final response = await http.get(_endpoint!.resolve('/api/evidence/$pingId'),
+        headers: _requestHeaders).timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) throw const LiveActionError('Photo unavailable.');
+    return base64Decode((jsonDecode(response.body) as Map)['photo'] as String);
   }
 
   Future<HandoffCode> renewHandoff(String pingId, String key) async {
