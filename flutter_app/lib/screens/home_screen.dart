@@ -64,8 +64,8 @@ class HomeScreen extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 22),
-        if (store.items.isEmpty) Text(l10n.tr('empty_tags')),
-        ...store.items.map(
+        if (store.activeItems.isEmpty) Text(l10n.tr('empty_tags')),
+        ...store.activeItems.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: GestureDetector(

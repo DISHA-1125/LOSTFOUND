@@ -91,9 +91,10 @@ export class Workspace extends DurableObject {
     if (url.pathname === '/api/health') return Response.json({ status: 'ok' }, { headers });
     const slug = request.headers.get('x-finder-tag');
     const key = request.headers.get('x-finder-key');
+    const signedIn = ownerSignedIn(request, this.env.SILENT_PING_OWNER_KEY);
     const access = slugPattern.test(slug ?? '')
-      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null }
-      : (ownerSignedIn(request, this.env.SILENT_PING_OWNER_KEY) ? { kind: 'owner' } : null);
+      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn }
+      : (signedIn ? { kind: 'owner', ownerSignedIn: true } : null);
     if (!access) return json('Owner sign-in required.', 401);
     if (url.pathname === '/api/events' && access.kind === 'finder') {
       const state = JSON.parse(this.sql.exec('SELECT state FROM workspace').one().state);

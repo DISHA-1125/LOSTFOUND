@@ -57,7 +57,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   }
 
   Future<void> _resume() async {
-    if (!widget.store.hasBackend) return;
+    if (!widget.store.hasBackend || widget.store.isOwnerWorkspace) return;
     setState(() => _submitting = true);
     try {
       final key = await widget.store.readFinderSession(widget.slug);
@@ -289,12 +289,18 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         .where((entry) => entry.id == handoff?.pingId)
         .firstOrNull;
     final closed = ping?.isResolved == true;
+    final handedOver = widget.store.isHandedOver(item);
+    final ownerView = widget.store.isOwnerWorkspace;
     final expired = handoff?.expiresAt?.isAfter(DateTime.now()) == false;
     return Scaffold(
       backgroundColor: AppPalette.canvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: Text(item.name, style: const TextStyle(fontSize: 16)),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.name, style: const TextStyle(fontSize: 16)),
+          Text(widget.l10n.tr(ownerView ? 'owner_preview' : 'finder_view'),
+              style: Theme.of(context).textTheme.labelSmall),
+        ]),
         actions: [LanguageButton(store: widget.store)],
       ),
       body: Container(
@@ -308,7 +314,14 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (_queuedOffline)
+                if (ownerView)
+                  GlassCard(
+                    child: Column(children: [
+                      RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 156),
+                      Text(widget.l10n.tr(handedOver ? 'handed_over' : 'finder_scan_hint')),
+                    ]),
+                  )
+                else if (_queuedOffline)
                   GlassCard(
                     tintColor: AppPalette.copper500,
                     tintOpacity: 0.35,
@@ -326,11 +339,11 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                       children: [
                         Text(
                             closed
-                                ? widget.l10n.tr('handoff_closed')
+                                ? widget.l10n.tr(handedOver ? 'handed_over' : 'handoff_closed')
                                 : widget.l10n.tr('handoff_code'),
                             style: const TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.w600)),
-                        if (closed)
+                        if (closed && !handedOver)
                           TextButton(
                               onPressed: _startNewReport,
                               child: Text(widget.l10n.tr('report_again'))),
@@ -435,7 +448,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           finderKey: _clientPingId),
                     ),
                   ),
-                ] else ...[
+                ] else if (handedOver)
+                  GlassCard(child: Text(widget.l10n.tr('handed_over')))
+                else ...[
                   GlassCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

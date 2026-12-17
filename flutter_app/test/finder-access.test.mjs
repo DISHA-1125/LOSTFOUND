@@ -9,7 +9,8 @@ test('a public finder sees only the tagged item and their own conversation', asy
   ];
   const pings = [
     { id: 'first', itemId: 'bag', clientPingId: 'finder-one', otp: '123456' },
-    { id: 'second', itemId: 'bag', clientPingId: 'finder-two', otp: '456789' },
+    { id: 'second', itemId: 'bag', clientPingId: 'finder-two', otp: '456789',
+      isResolved: true, lat: 12, lng: 76, accuracyM: 10 },
   ];
   const messages = pings.map(ping => ({ pingId: ping.id, body: ping.id }));
   const state = JSON.stringify({ locale: 'en', items, pings, messages, landmarks: [], offlineQueue: [] });
@@ -33,6 +34,9 @@ test('a public finder sees only the tagged item and their own conversation', asy
   }
 
   const access = { kind: 'finder', slug: 'bag-tag', key: 'finder-one' };
+  assert.equal((await request('POST', '/api/actions', { ...access, ownerSignedIn: true }, {
+    action: 'submit', slug: 'bag-tag', key: access.key,
+  })).status, 403);
   const result = await request('GET', '/api/state', access);
   assert.deepEqual(result.body.items.map(item => item.id), ['bag']);
   assert.equal(result.body.items[0].escrowState, 'none');
@@ -40,6 +44,10 @@ test('a public finder sees only the tagged item and their own conversation', asy
   assert.deepEqual(result.body.messages.map(message => message.body), ['first']);
   assert.equal(result.body.pings[0].otp, '');
   assert.equal(result.body.pings[0].clientPingId, '');
+  const closed = await request('GET', '/api/state', { ...access, key: 'finder-two' });
+  assert.equal(closed.body.pings[0].isResolved, true);
+  assert.deepEqual([closed.body.pings[0].lat, closed.body.pings[0].lng,
+    closed.body.pings[0].accuracyM, closed.body.pings[0].liveLocation], [null, null, null, null]);
   assert.equal((await request('GET', '/api/state', { ...access, key: null })).body.pings.length, 0);
   assert.equal((await request('PUT', '/api/state', access, {})).status, 403);
   assert.equal((await request('POST', '/api/actions', access, {

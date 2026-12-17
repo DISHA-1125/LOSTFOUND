@@ -13,6 +13,7 @@ class TrackedItem {
     required this.bountyLabel,
     this.escrowState = EscrowState.none,
     this.scanCount = 0,
+    this.handedOver = false,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class TrackedItem {
   String bountyLabel;
   EscrowState escrowState;
   int scanCount;
+  final bool handedOver;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -47,6 +49,7 @@ class TrackedItem {
         bountyLabel: json['bountyLabel'] as String,
         escrowState: EscrowState.values.byName((json['escrowState'] as String?) ?? 'none'),
         scanCount: (json['scanCount'] as num?)?.toInt() ?? 0,
+        handedOver: json['handedOver'] == true,
       );
 }
 
@@ -174,6 +177,7 @@ class PingRecord {
   final String note;
   final String? photoPath;
   bool isResolved;
+  bool get handoffCompleted => isResolved && hubStatus != 'ABANDONED';
   bool blocked;
   String hubStatus;
   final LiveLocation? liveLocation;

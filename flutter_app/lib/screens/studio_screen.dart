@@ -311,7 +311,7 @@ class _StudioScreenState extends State<StudioScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Center(child: CircularProgressIndicator());
-    final items = widget.store.items;
+    final items = widget.store.activeItems.toList();
     final selected = items.where((item) => item.id == _itemId).firstOrNull;
     final preview = selected ?? items.firstOrNull;
     final colors = _colors;

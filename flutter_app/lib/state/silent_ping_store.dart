@@ -43,6 +43,7 @@ class SilentPingStore extends ChangeNotifier {
   bool _locationRefresh = false;
   int _generation = 0;
   bool get hasBackend => _endpoint != null;
+  bool get isOwnerWorkspace => hasBackend && _publicBackend && publicFinderTag == null;
   static const _publicBackend = bool.fromEnvironment('PUBLIC_BACKEND');
   late final String? publicFinderTag =
       kIsWeb && _publicBackend && Uri.base.path.startsWith('/s/')
@@ -60,6 +61,15 @@ class SilentPingStore extends ChangeNotifier {
     final origin = kIsWeb ? Uri.base.origin : _tagOrigin;
     return Uri.parse(origin).replace(pathSegments: ['s', slug]).toString();
   }
+
+  bool isHandedOver(TrackedItem item) {
+    return item.status == ItemStatus.safe &&
+        (item.handedOver || pings.any((ping) =>
+            ping.itemId == item.id && ping.handoffCompleted));
+  }
+
+  Iterable<TrackedItem> get activeItems =>
+      items.where((item) => !isHandedOver(item));
 
   String handoffQr(PingRecord ping) =>
       'silentping:handoff:${ping.id}:${ping.otp}';

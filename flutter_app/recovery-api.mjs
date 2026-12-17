@@ -22,6 +22,10 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     }
   }
 
+  const handedOver = (state, item) => item.status === 'safe' &&
+    state.pings.some(ping => ping.itemId === item.id && ping.isResolved &&
+      ping.hubStatus !== 'ABANDONED');
+
   function publicState(state, access) {
     if (access.kind === 'finder') {
       const item = state?.items.find(item => item.qrSlug === access.slug);
@@ -33,7 +37,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         locale: 'en', items: item ? [{
           id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
           status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
-          escrowState: 'none',
+          escrowState: 'none', handedOver: handedOver(state, item),
         }] : [],
         pings, messages: state?.messages.filter(message => ids.has(message.pingId)) ?? [],
         landmarks: [],
@@ -55,7 +59,8 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
-        return { ...ping, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
+        const location = ping.isResolved ? { lat: null, lng: null, accuracyM: null } : {};
+        return { ...ping, ...location, otp: '', clientPingId: '', liveLocation: visible ? share.point : null };
       }),
     };
   }
@@ -229,6 +234,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       }
     }
     if (input.action === 'submit' || input.action === 'resume') {
+      if (input.action === 'submit' && access.ownerSignedIn) {
+        throw new RequestError(403, 'Open the item link as a finder to report it.');
+      }
       const item = state.items.find(item => item.qrSlug === input.slug &&
         (access.kind !== 'finder' || item.qrSlug === access.slug));
       if (!item) throw new RequestError(404, 'Item tag not found.');
@@ -240,6 +248,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           throw new RequestError(429, 'Too many reports for this tag. Try again later.');
         }
         if (input.action === 'resume') throw new RequestError(404, 'Finder session not found.');
+        if (handedOver(state, item)) throw new RequestError(409, 'This item has already been handed over.');
         ping = {
           id: randomUUID(), itemId: item.id, clientPingId: input.key,
           otp: String(randomInt(100000, 1000000)), expiresAt: now + codeLifetime,

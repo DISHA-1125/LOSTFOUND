@@ -26,6 +26,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
+  bool _showHandedOver = false;
 
   void _showAddModal() {
     final nameCtrl = TextEditingController();
@@ -102,11 +103,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.store.items;
+    final completed = widget.store.items.where(widget.store.isHandedOver).toList();
+    final items = _showHandedOver ? completed : widget.store.activeItems.toList();
+    final filter = FilterChip(
+      label: Text(widget.l10n.tr('handed_over')),
+      selected: _showHandedOver,
+      onSelected: (value) => setState(() {
+        _showHandedOver = value;
+        _selectedIndex = 0;
+        _selectedPingId = null;
+      }),
+    );
     if (items.isEmpty) {
       return Center(
-        child: FilledButton(
-            onPressed: _showAddModal, child: Text(widget.l10n.tr('add'))),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (completed.isNotEmpty || _showHandedOver) filter,
+          FilledButton(
+              onPressed: _showAddModal, child: Text(widget.l10n.tr('add'))),
+        ]),
       );
     }
 
@@ -116,6 +130,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         widget.store.pings.where((p) => p.itemId == selected.id).toList();
     final activePing =
         itemPings.where((ping) => ping.id == _selectedPingId).firstOrNull ??
+            (_showHandedOver
+                ? itemPings.where((ping) => ping.handoffCompleted).firstOrNull
+                : null) ??
             itemPings.where((ping) => !ping.isResolved).firstOrNull ??
             itemPings.firstOrNull;
     final chat = activePing == null
@@ -161,6 +178,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
+        if (completed.isNotEmpty || _showHandedOver)
+          Align(alignment: Alignment.centerLeft, child: filter),
         const SizedBox(height: 12),
         SizedBox(
           height: 82,
@@ -226,6 +245,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
+              if (widget.store.isHandedOver(selected))
+                Text(widget.l10n.tr('handed_over'),
+                    style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 4),
               Text(
                 selected.publicNote,
@@ -337,7 +359,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      activePing.landmarkName ?? 'GPS Ping',
+                      activePing.handoffCompleted
+                          ? widget.l10n.tr('handed_over')
+                          : activePing.landmarkName ?? 'GPS Ping',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -356,15 +380,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                   ],
                 ),
-                if (activePing.liveLocation case final location?)
-                  LiveLocationDetails(
-                      key: ValueKey(activePing.id), location: location)
-                else if (activePing.lat != null && activePing.lng != null)
-                  Text(
-                    '${activePing.lat!.toStringAsFixed(4)}, ${activePing.lng!.toStringAsFixed(4)} (±${activePing.accuracyM ?? 15}m)',
-                    style: const TextStyle(
-                        fontSize: 11, color: AppPalette.subtleInk),
-                  ),
+                if (!activePing.isResolved) ...[
+                  if (activePing.liveLocation case final location?)
+                    LiveLocationDetails(
+                        key: ValueKey(activePing.id), location: location)
+                  else if (activePing.lat != null && activePing.lng != null)
+                    Text(
+                      '${activePing.lat!.toStringAsFixed(4)}, ${activePing.lng!.toStringAsFixed(4)} (±${activePing.accuracyM ?? 15}m)',
+                      style: const TextStyle(
+                          fontSize: 11, color: AppPalette.subtleInk),
+                    ),
+                ],
                 if (activePing.note.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(activePing.note, style: const TextStyle(fontSize: 12)),
