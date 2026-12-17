@@ -49,6 +49,8 @@ class AppLocalizations {
       'finder_proof_photo': 'Finder’s item photo',
       'finder_scan_hint': 'The finder can scan this tag to report the item.',
       'location_note_fallback': 'Location unavailable. Add a pickup note instead.',
+      'finder_gps_retry': 'Location unavailable. Allow location access and try again.',
+      'finder_connect_to_report': 'Connect to submit report',
       'lost': 'Lost',
       'found': 'Found',
       'add': 'Add',

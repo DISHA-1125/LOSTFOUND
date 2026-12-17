@@ -109,7 +109,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(widget.l10n.tr('location_note_fallback')),
+          content: Text(widget.l10n.tr(widget.store.hasBackend
+              ? 'finder_gps_retry'
+              : 'location_note_fallback')),
         ),
       );
     }
@@ -314,6 +316,9 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
     final closed = ping?.isResolved == true;
     final handedOver = widget.store.isHandedOver(item);
     final ownerView = widget.store.isOwnerWorkspace;
+    final needsProof = widget.store.hasBackend;
+    final canSubmit = !_submitting && (!needsProof ||
+        (widget.store.isOnline && _photoBytes != null && _gpsCapturedAt != null));
     final landmarks = widget.store.finderLandmarkNames;
     final selectedLandmark = landmarks.contains(_selectedLandmark)
         ? _selectedLandmark
@@ -626,12 +631,12 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           width: double.infinity,
                           height: 48,
                           child: FilledButton(
-                            onPressed: _submitting || (widget.store.hasBackend &&
-                                    (!widget.store.isOnline || _photoBytes == null || _gpsCapturedAt == null))
-                                ? null : () => _submit(item),
+                            onPressed: canSubmit ? () => _submit(item) : null,
                             child: Text(widget.store.isOnline
                                 ? widget.l10n.tr('report_found')
-                                : widget.l10n.tr('queue_offline')),
+                                : widget.l10n.tr(needsProof
+                                    ? 'finder_connect_to_report'
+                                    : 'queue_offline')),
                           ),
                         ),
                       ],
