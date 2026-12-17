@@ -741,6 +741,7 @@ class SilentPingStore extends ChangeNotifier {
     required String category,
     required String publicNote,
     required String bountyLabel,
+    String lastSeenPlace = '',
   }) {
     items.insert(
       0,
@@ -751,11 +752,29 @@ class SilentPingStore extends ChangeNotifier {
         category: category,
         status: ItemStatus.safe,
         publicNote: publicNote.trim(),
+        lastSeenPlace: lastSeenPlace.trim(),
         bountyLabel: bountyLabel.trim(),
       ),
     );
     notifyListeners();
     _persist();
+  }
+
+  Future<void> updateItemDetails(TrackedItem item,
+      {required String description, required String lastSeenPlace}) async {
+    if (hasBackend) {
+      await _action({
+        'action': 'edit-item-details',
+        'itemId': item.id,
+        'description': description,
+        'lastSeenPlace': lastSeenPlace,
+      });
+    } else {
+      item.publicNote = description.trim();
+      item.lastSeenPlace = lastSeenPlace.trim();
+      notifyListeners();
+      await _persist();
+    }
   }
 
   void rotateSlug(TrackedItem item) {

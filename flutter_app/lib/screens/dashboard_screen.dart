@@ -103,6 +103,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   String? _selectedPingId;
 
+  Future<void> _editDetails(TrackedItem item) async {
+    var description = item.publicNote;
+    var lastSeen = item.lastSeenPlace;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.l10n.tr('edit_item_details')),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(widget.l10n.tr('finder_visible_details')),
+          const SizedBox(height: 12),
+          TextFormField(
+            initialValue: lastSeen,
+            onChanged: (value) => lastSeen = value,
+            maxLength: 180,
+            decoration: InputDecoration(labelText: widget.l10n.tr('last_seen_place')),
+          ),
+          TextFormField(
+            initialValue: description,
+            onChanged: (value) => description = value,
+            maxLength: 500,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: widget.l10n.tr('item_description')),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel)),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(widget.l10n.tr('save_item_details'))),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    try {
+      await widget.store.updateItemDetails(item,
+          description: description, lastSeenPlace: lastSeen);
+    } on LiveActionError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final completed = widget.store.items.where(widget.store.isHandedOver).toList();
@@ -255,6 +302,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 selected.publicNote,
                 style: const TextStyle(fontSize: 12, color: AppPalette.muted),
               ),
+              if (selected.lastSeenPlace.isNotEmpty)
+                Text('${widget.l10n.tr('last_seen_place')} · ${selected.lastSeenPlace}'),
+              if (!widget.store.isHandedOver(selected))
+                TextButton.icon(
+                  onPressed: () => _editDetails(selected),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: Text(widget.l10n.tr('edit_item_details')),
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [

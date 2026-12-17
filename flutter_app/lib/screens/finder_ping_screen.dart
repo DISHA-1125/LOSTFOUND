@@ -532,6 +532,12 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           const SizedBox(height: 10),
                           Text(item.publicNote),
                         ],
+                        if (item.lastSeenPlace.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(widget.l10n.tr('last_seen_place'),
+                              style: Theme.of(context).textTheme.labelLarge),
+                          Text(item.lastSeenPlace),
+                        ],
                         if (item.status == ItemStatus.lost &&
                             item.bountyLabel.trim().isNotEmpty) ...[
                           const SizedBox(height: 6),
@@ -551,33 +557,6 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                         if (widget.store.hasBackend)
                           Text(widget.l10n.tr('finder_proof_required')),
                         const SizedBox(height: 8),
-                        if (landmarks.isNotEmpty) ...[
-                          DropdownButtonFormField<String>(
-                            key: ValueKey(selectedLandmark),
-                            initialValue: selectedLandmark,
-                            dropdownColor: AppPalette.surface,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                                labelText: widget.l10n.tr('dropoff_landmark')),
-                            items: [
-                              for (final name in landmarks)
-                                DropdownMenuItem(value: name, child: Text(name)),
-                            ],
-                            onChanged: _submitting
-                                ? null
-                                : (value) =>
-                                    setState(() => _selectedLandmark = value),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        TextField(
-                          controller: _noteCtrl,
-                          maxLength: 280,
-                          minLines: 1,
-                          maxLines: 3,
-                          decoration: InputDecoration(
-                              labelText: widget.l10n.tr('dropoff_note')),
-                        ),
                         Wrap(
                           spacing: 8,
                           runSpacing: 4,
@@ -605,19 +584,18 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                                         }),
                               ),
                             TextButton.icon(
-                                onPressed: _submitting ? null : () => _pickPhoto(ImageSource.camera),
-                                icon: const Icon(Icons.camera_alt_outlined,
-                                    size: 16),
-                                label: Text(_photoPath == null
-                                    ? 'Add photo'
-                                    : 'Retake photo'),
-                              ),
-                            if (widget.store.hasBackend)
-                              TextButton.icon(
-                                onPressed: _submitting ? null : () => _pickPhoto(ImageSource.gallery),
-                                icon: const Icon(Icons.upload_file_outlined),
-                                label: Text(widget.l10n.tr('upload_proof_photo')),
-                              ),
+                              onPressed: _submitting
+                                  ? null : () => _pickPhoto(ImageSource.camera),
+                              icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                              label: Text(widget.l10n.tr(_photoPath == null
+                                  ? 'take_proof_photo' : 'retake_proof_photo')),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: _submitting
+                                  ? null : () => _pickPhoto(ImageSource.gallery),
+                              icon: const Icon(Icons.upload_file_outlined),
+                              label: Text(widget.l10n.tr('upload_proof_photo')),
+                            ),
                             if (_photoBytes case final bytes?)
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
@@ -625,6 +603,34 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                                     width: 44, height: 44, fit: BoxFit.cover),
                               ),
                           ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (landmarks.isNotEmpty) ...[
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(selectedLandmark),
+                            initialValue: selectedLandmark,
+                            dropdownColor: AppPalette.surface,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                                labelText: widget.l10n.tr('dropoff_landmark')),
+                            items: [
+                              for (final name in landmarks)
+                                DropdownMenuItem(value: name, child: Text(name)),
+                            ],
+                            onChanged: _submitting
+                                ? null
+                                : (value) =>
+                                    setState(() => _selectedLandmark = value),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        TextField(
+                          controller: _noteCtrl,
+                          maxLength: 280,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                              labelText: widget.l10n.tr('dropoff_note')),
                         ),
                         const SizedBox(height: 10),
                         SizedBox(

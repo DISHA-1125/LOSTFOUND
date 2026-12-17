@@ -25,7 +25,8 @@ test('historical cleanup keeps only the selected item’s verified handoff recor
 
 test('a public finder sees only the tagged item and their own conversation', async () => {
   const items = [
-    { id: 'bag', qrSlug: 'bag-tag', name: 'Bag', category: 'Bag', status: 'lost', publicNote: 'Lobby' },
+    { id: 'bag', qrSlug: 'bag-tag', name: 'Bag', category: 'Bag', status: 'lost',
+      publicNote: 'Blue bag', lastSeenPlace: 'Lobby' },
     { id: 'keys', qrSlug: 'keys-tag', name: 'Keys', category: 'Other', status: 'lost', publicNote: 'Desk' },
   ];
   const pings = [
@@ -56,6 +57,10 @@ test('a public finder sees only the tagged item and their own conversation', asy
   }
 
   const access = { kind: 'finder', slug: 'bag-tag', key: 'finder-one' };
+  assert.equal((await request('POST', '/api/actions', access, {
+    action: 'edit-item-details', itemId: 'bag', description: 'Other description',
+    lastSeenPlace: 'Other location', key: access.key,
+  })).status, 403);
   assert.equal((await request('GET', '/api/evidence/00000000-0000-4000-8000-000000000000', access)).status, 403);
   assert.equal((await request('POST', '/api/actions', { ...access, ownerSignedIn: true }, {
     action: 'submit', slug: 'bag-tag', key: access.key,
@@ -63,6 +68,8 @@ test('a public finder sees only the tagged item and their own conversation', asy
   const result = await request('GET', '/api/state', access);
   assert.deepEqual(result.body.items.map(item => item.id), ['bag']);
   assert.equal(result.body.items[0].escrowState, 'none');
+  assert.equal(result.body.items[0].lastSeenPlace, 'Lobby');
+  assert.equal(result.body.items[0].publicNote, 'Blue bag');
   assert.deepEqual(result.body.pings.map(ping => ping.id), ['first']);
   assert.deepEqual(result.body.messages.map(message => message.body), ['first']);
   assert.equal(result.body.pings[0].otp, '');

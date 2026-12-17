@@ -10,6 +10,7 @@ class TrackedItem {
     required this.category,
     required this.status,
     required this.publicNote,
+    this.lastSeenPlace = '',
     required this.bountyLabel,
     this.escrowState = EscrowState.none,
     this.scanCount = 0,
@@ -23,6 +24,7 @@ class TrackedItem {
   String category;
   ItemStatus status;
   String publicNote;
+  String lastSeenPlace;
   String bountyLabel;
   EscrowState escrowState;
   int scanCount;
@@ -36,6 +38,7 @@ class TrackedItem {
         'category': category,
         'status': status.name,
         'publicNote': publicNote,
+        'lastSeenPlace': lastSeenPlace,
         'bountyLabel': bountyLabel,
         'escrowState': escrowState.name,
         'scanCount': scanCount,
@@ -48,6 +51,7 @@ class TrackedItem {
         category: json['category'] as String,
         status: ItemStatus.values.byName(json['status'] as String),
         publicNote: json['publicNote'] as String,
+        lastSeenPlace: (json['lastSeenPlace'] as String?) ?? '',
         bountyLabel: json['bountyLabel'] as String,
         escrowState: EscrowState.values.byName((json['escrowState'] as String?) ?? 'none'),
         scanCount: (json['scanCount'] as num?)?.toInt() ?? 0,

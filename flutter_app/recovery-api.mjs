@@ -109,6 +109,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         locale: 'en', items: item ? [{
           id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
           status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
+          lastSeenPlace: completed ? '' : item.lastSeenPlace ?? '',
           escrowState: 'none', handedOver: completed,
           reportClaimed: !!claimed && !pings.some(openReport),
         }] : [],
@@ -316,7 +317,13 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         throw new RequestError(404, 'Handoff not found.');
       }
     }
-    if (input.action === 'submit' || input.action === 'resume') {
+    if (input.action === 'edit-item-details') {
+      if (access.kind !== 'owner') throw new RequestError(403, 'Owner access required.');
+      const item = state.items.find(item => item.id === input.itemId);
+      if (!item) throw new RequestError(404, 'Item not found.');
+      item.publicNote = cleanText(input.description, 500);
+      item.lastSeenPlace = cleanText(input.lastSeenPlace, 180);
+    } else if (input.action === 'submit' || input.action === 'resume') {
       if (input.action === 'submit' && access.ownerSignedIn) {
         throw new RequestError(403, 'Open the item link as a finder to report it.');
       }

@@ -183,6 +183,12 @@ test('two clients exchange live messages and verify a private, single-use code',
     await action({ action: 'renew', pingId: second.pingId, key: 'wrong' }, 403);
     const renewed = await action({ action: 'renew', pingId: second.pingId, key: secondKey });
     assert.ok(renewed.expiresAt > Date.now());
+    const edited = await action({ action: 'edit-item-details', itemId: 'bag',
+      description: 'Blue canvas bag with a silver buckle', lastSeenPlace: 'Library entrance' });
+    assert.equal(edited.state.items[0].lastSeenPlace, 'Library entrance');
+    assert.equal(edited.state.items[0].publicNote, 'Blue canvas bag with a silver buckle');
+    const refreshed = await (await fetch(stateURL)).json();
+    assert.equal(refreshed.items[0].lastSeenPlace, 'Library entrance');
   } finally {
     streamSignal.abort();
     server.kill();
