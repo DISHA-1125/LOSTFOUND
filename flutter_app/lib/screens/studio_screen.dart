@@ -14,6 +14,15 @@ import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
 import '../widgets/recovery_qr.dart';
 
+enum _StickerDecoration {
+  stripe('Top stripe'),
+  frame('Accent frame'),
+  plain('Plain');
+
+  const _StickerDecoration(this.label);
+  final String label;
+}
+
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key, required this.store, required this.l10n});
 
@@ -39,9 +48,29 @@ class _StudioScreenState extends State<StudioScreen> {
       accent: AppPalette.seafoam
     ),
     (name: 'Mist', background: AppPalette.mist, accent: AppPalette.deepTeal),
+    (
+      name: 'Night glass',
+      background: Color(0xFF28211E),
+      accent: AppPalette.seafoam,
+    ),
+    (
+      name: 'Sepia',
+      background: AppPalette.backdropEnd,
+      accent: AppPalette.copper800,
+    ),
     (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
   static const _grids = [(2, 4), (3, 6), (4, 8)];
+  static const _swatches = <(String, Color)>[
+    ('Ivory', AppPalette.surface),
+    ('Sand', AppPalette.backdropEnd),
+    ('Copper', AppPalette.copper800),
+    ('Espresso', Color(0xFF28211E)),
+    ('Teal', AppPalette.deepTeal),
+    ('Seafoam', AppPalette.seafoam),
+    ('Mist', AppPalette.mist),
+    ('Ink', AppPalette.ink),
+  ];
 
   final _caption = TextEditingController();
   final _backgroundHex =
@@ -56,6 +85,8 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showName = true;
   bool _showTag = false;
   bool _cutGuides = true;
+  _StickerDecoration _decoration = _StickerDecoration.stripe;
+  bool _roundCorners = true;
   bool _ready = false;
   bool _exporting = false;
 
@@ -104,6 +135,11 @@ class _StudioScreenState extends State<StudioScreen> {
       _showName = design['showName'] != false;
       _showTag = design['showTag'] == true;
       _cutGuides = design['cutGuides'] != false;
+      _decoration = _StickerDecoration.values
+              .where((value) => value.name == design['decoration'])
+              .firstOrNull ??
+          _StickerDecoration.stripe;
+      _roundCorners = design['roundCorners'] != false;
       _caption.text = design['caption'] as String? ?? '';
       final background = design['background'] as String?;
       final accent = design['accent'] as String?;
@@ -130,6 +166,8 @@ class _StudioScreenState extends State<StudioScreen> {
       'showName': _showName,
       'showTag': _showTag,
       'cutGuides': _cutGuides,
+      'decoration': _decoration.name,
+      'roundCorners': _roundCorners,
       'caption': _caption.text,
       'useAppColors':
           _parseColor(_backgroundHex.text) == _appColors.background &&
@@ -160,6 +198,8 @@ class _StudioScreenState extends State<StudioScreen> {
     final showName = _showName;
     final showTag = _showTag;
     final cutGuides = _cutGuides;
+    final decoration = _decoration;
+    final roundCorners = _roundCorners;
     final labels = items
         .map((item) => (
               name: item.name,
@@ -213,6 +253,8 @@ class _StudioScreenState extends State<StudioScreen> {
                     height: height,
                     stacked: stacked,
                     cutGuides: cutGuides,
+                    decoration: decoration,
+                    roundCorners: roundCorners,
                     background: background,
                     accent: accent,
                     url: labels[col % labels.length].url,
@@ -248,6 +290,8 @@ class _StudioScreenState extends State<StudioScreen> {
     required double height,
     required bool stacked,
     required bool cutGuides,
+    required _StickerDecoration decoration,
+    required bool roundCorners,
     required PdfColor background,
     required PdfColor accent,
     required String url,
@@ -274,19 +318,18 @@ class _StudioScreenState extends State<StudioScreen> {
           stacked ? pw.CrossAxisAlignment.center : pw.CrossAxisAlignment.start,
       children: lines,
     );
-    return pw.Container(
-      width: width,
-      height: height,
+    final face = pw.Container(
       padding: const pw.EdgeInsets.all(4),
       decoration: pw.BoxDecoration(
         color: background,
-        border: cutGuides
-            ? pw.Border.all(color: PdfColors.grey500, width: 0.4)
+        border: decoration == _StickerDecoration.frame
+            ? pw.Border.all(color: accent, width: 1.4)
             : null,
-        borderRadius: pw.BorderRadius.circular(4),
+        borderRadius: pw.BorderRadius.circular(roundCorners ? 4 : 0),
       ),
       child: pw.Column(children: [
-        pw.Container(height: 1.4, color: accent),
+        if (decoration == _StickerDecoration.stripe)
+          pw.Container(height: 1.4, color: accent),
         pw.Expanded(
           child: stacked
               ? pw.Column(
@@ -305,6 +348,17 @@ class _StudioScreenState extends State<StudioScreen> {
                 ]),
         ),
       ]),
+    );
+    return pw.Container(
+      width: width,
+      height: height,
+      decoration: pw.BoxDecoration(
+        border: cutGuides
+            ? pw.Border.all(color: PdfColors.grey500, width: 0.4)
+            : null,
+        borderRadius: pw.BorderRadius.circular(roundCorners ? 4 : 0),
+      ),
+      child: face,
     );
   }
 
@@ -344,6 +398,34 @@ class _StudioScreenState extends State<StudioScreen> {
             ],
             onChanged: (id) => _update(() => _itemId = id),
           ),
+          if (preview != null) ...[
+            const SizedBox(height: 14),
+            Text('Live preview', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 390),
+                child: _stickerPreview(preview),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 14),
+            const Text('Create an item to preview its sticker.'),
+          ],
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final decoration in _StickerDecoration.values)
+              ChoiceChip(
+                label: Text(decoration.label),
+                selected: _decoration == decoration,
+                onSelected: (_) => _update(() => _decoration = decoration),
+              ),
+            FilterChip(
+              label: const Text('Rounded corners'),
+              selected: _roundCorners,
+              onSelected: (value) => _update(() => _roundCorners = value),
+            ),
+          ]),
           const SizedBox(height: 16),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final preset in _presets)
@@ -401,35 +483,20 @@ class _StudioScreenState extends State<StudioScreen> {
         ])),
         const SizedBox(height: 14),
         if (preview != null)
-          GlassCard(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text('Preview', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Center(
-                    child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 390),
-                  child: _stickerPreview(preview),
-                )),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(
-                          text: widget.store.itemQr(preview.qrSlug)));
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(widget.l10n.tr('item_link_copied'))));
-                    },
-                    icon: const Icon(Icons.link, size: 18),
-                    label: Text(widget.l10n.tr('copy_item_link')),
-                  ),
-                ),
-              ]))
-        else
-          const GlassCard(
-              child: Text('Create an item to preview its sticker.')),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(
+                    text: widget.store.itemQr(preview.qrSlug)));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(widget.l10n.tr('item_link_copied'))));
+              },
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(widget.l10n.tr('copy_item_link')),
+            ),
+          ),
         const SizedBox(height: 14),
         GlassCard(
             child:
@@ -494,9 +561,31 @@ class _StudioScreenState extends State<StudioScreen> {
           counterText: '',
           errorText:
               _parseColor(controller.text) == null ? 'Use #RRGGBB' : null,
-          prefixIcon: Icon(Icons.circle,
-              size: 17,
-              color: _parseColor(controller.text) ?? AppPalette.muted),
+          prefixIcon: IconButton(
+            tooltip: 'Choose ${label.toLowerCase()} color',
+            icon: Icon(Icons.circle,
+                size: 20, color: _parseColor(controller.text)),
+            onPressed: () async {
+              final color = await showDialog<Color>(
+                context: context,
+                builder: (context) => SimpleDialog(
+                  title: Text('$label color'),
+                  children: [
+                    for (final (name, color) in _swatches)
+                      ListTile(
+                        leading: CircleAvatar(backgroundColor: color, radius: 12),
+                        title: Text(name),
+                        selected: _parseColor(controller.text) == color,
+                        onTap: () => Navigator.pop(context, color),
+                      ),
+                  ],
+                ),
+              );
+              if (mounted && color != null) {
+                _update(() => controller.text = _asHex(color));
+              }
+            },
+          ),
         ),
       );
 
@@ -524,22 +613,35 @@ class _StudioScreenState extends State<StudioScreen> {
       ],
     );
     final qr = RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 96);
-    return Container(
+    final radius = BorderRadius.circular(_roundCorners ? 9 : 0);
+    final face = Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: colors.background,
-        border: _cutGuides ? Border.all(color: Colors.grey) : null,
-        borderRadius: BorderRadius.circular(9),
+        border: _decoration == _StickerDecoration.frame
+            ? Border.all(color: colors.accent, width: 3)
+            : null,
+        borderRadius: radius,
       ),
       child: Column(children: [
-        Container(height: 3, color: colors.accent),
-        const SizedBox(height: 9),
+        if (_decoration == _StickerDecoration.stripe) ...[
+          Container(height: 3, color: colors.accent),
+          const SizedBox(height: 9),
+        ],
         if (_stacked)
           Column(children: [qr, const SizedBox(height: 6), copy])
         else
           Row(children: [qr, const SizedBox(width: 12), Expanded(child: copy)]),
       ]),
+    );
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: _cutGuides ? Border.all(color: Colors.grey) : null,
+        borderRadius: radius,
+      ),
+      child: face,
     );
   }
 }

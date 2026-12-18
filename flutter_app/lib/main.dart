@@ -13,6 +13,7 @@ import 'state/silent_ping_store.dart';
 import 'theme/app_palette.dart';
 import 'widgets/app_icons.dart';
 import 'widgets/language_button.dart';
+import 'widgets/theme_button.dart';
 
 void main() {
   usePathUrlStrategy();
@@ -99,6 +100,8 @@ class _SilentPingAppState extends State<SilentPingApp> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
           theme: AppPalette.lightTheme(),
+          darkTheme: AppPalette.darkTheme(),
+          themeMode: _store.themeMode,
           builder: (ctx, child) {
             final mq = MediaQuery.of(ctx);
             return MediaQuery(
@@ -176,7 +179,7 @@ class _MobileShellState extends State<_MobileShell> {
     final l10n = AppLocalizations(widget.store.locale);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppPalette.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -227,6 +230,7 @@ class _MobileShellState extends State<_MobileShell> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations(widget.store.locale);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -247,22 +251,20 @@ class _MobileShellState extends State<_MobileShell> {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
-        backgroundColor: AppPalette.surface,
-        foregroundColor: AppPalette.ink,
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: _tab != 0
             ? IconButton(
                 tooltip: l10n.tr('back_home'),
                 onPressed: () => _selectTab(0),
-                icon: const AppVectorIcon.chevronLeft(
-                    size: 18, color: AppPalette.deepSlate),
+                icon: AppVectorIcon.chevronLeft(size: 18, color: scheme.onSurface),
               )
             : IconButton(
                 tooltip: l10n.tr('quick_access'),
                 onPressed: _openQuickMenu,
-                icon: const AppVectorIcon.menu(
-                    size: 20, color: AppPalette.deepSlate),
+                icon: AppVectorIcon.menu(size: 20, color: scheme.onSurface),
               ),
         title: Text(
           l10n.tr('app_title'),
@@ -275,18 +277,19 @@ class _MobileShellState extends State<_MobileShell> {
             icon: Icon(
               widget.store.isOnline ? Icons.wifi : Icons.wifi_off,
               color: widget.store.isOnline
-                  ? AppPalette.deepTeal
-                  : AppPalette.amber200,
+                  ? scheme.primary
+                  : AppPalette.warning(context),
               size: 20,
             ),
           ),
-          LanguageButton(store: widget.store, iconColor: AppPalette.deepTeal),
+          ThemeButton(store: widget.store),
+          LanguageButton(store: widget.store),
           if (_tab != 0)
             IconButton(
               tooltip: l10n.tr('quick_access'),
               onPressed: _openQuickMenu,
               icon:
-                  const AppVectorIcon.menu(size: 20, color: AppPalette.deepSlate),
+                  AppVectorIcon.menu(size: 20, color: scheme.onSurface),
             ),
         ],
       ),
@@ -332,7 +335,7 @@ class _MobileShellState extends State<_MobileShell> {
                 backgroundColor: Colors.transparent,
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
-                indicatorColor: AppPalette.mist,
+                indicatorColor: scheme.secondaryContainer,
                 selectedIndex: _tab,
                 onDestinationSelected: _selectTab,
                 destinations: [

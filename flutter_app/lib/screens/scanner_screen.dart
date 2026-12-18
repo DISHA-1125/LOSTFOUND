@@ -132,8 +132,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 borderRadius: 12,
                 child: Row(
                   children: [
-                    const Icon(Icons.tune,
-                        size: 15, color: AppPalette.subtleInk),
+                    const Icon(Icons.tune, size: 15),
                     const SizedBox(width: 5),
                     Text(widget.l10n.tr('scanner_style'),
                         style: const TextStyle(fontSize: 12)),

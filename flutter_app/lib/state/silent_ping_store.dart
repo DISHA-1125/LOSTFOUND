@@ -21,9 +21,22 @@ class SilentPingStore extends ChangeNotifier {
   static const String _slugAlphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
   static const String _storageKey = 'silent_ping_flutter_state_v1';
   static const String _languageKey = 'silent_ping_language';
+  static const String _themeKey = 'silent_ping_theme';
   final Random _rng = Random.secure();
 
   AppLocale locale = AppLocale.en;
+  ThemeMode themeMode = ThemeMode.system;
+
+  Future<void> setDarkMode(bool enabled) async {
+    themeMode = enabled ? ThemeMode.dark : ThemeMode.light;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themeKey, themeMode.name);
+    } catch (_) {
+      // Keep the selected theme for this session if storage is unavailable.
+    }
+  }
   bool isOnline = true;
   bool largeText = false;
   bool highContrast = false;
@@ -381,6 +394,9 @@ class SilentPingStore extends ChangeNotifier {
       if (publicFinderTag case final slug?)
         _finderKey = await readFinderSession(slug);
       final language = prefs.getString(_languageKey);
+      final theme = prefs.getString(_themeKey);
+      themeMode = ThemeMode.values.where((mode) => mode.name == theme).firstOrNull ??
+          ThemeMode.system;
       locale = AppLocale.values
               .where((value) => value.name == language)
               .firstOrNull ??

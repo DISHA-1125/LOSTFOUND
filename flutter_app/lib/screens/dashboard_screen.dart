@@ -37,7 +37,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppPalette.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -152,6 +152,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final completed = widget.store.items.where(widget.store.isHandedOver).toList();
     final items = _showHandedOver ? completed : widget.store.activeItems.toList();
     final filter = FilterChip(
@@ -200,10 +201,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Text(
               widget.l10n.tr('my_items'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppPalette.ink,
+                color: scheme.onSurface,
               ),
             ),
             GestureDetector(
@@ -216,7 +217,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 tintOpacity: 0.3,
                 child: Row(
                   children: [
-                    const Icon(Icons.add, size: 16, color: AppPalette.ink),
+                    Icon(Icons.add, size: 16, color: scheme.onSurface),
                     const SizedBox(width: 4),
                     Text(
                       widget.l10n.tr('add'),
@@ -266,16 +267,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               it.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: AppPalette.ink,
+                                color: scheme.onSurface,
                               ),
                             ),
                             Text(
                               '/s/${it.qrSlug} · ${it.scanCount} scans',
-                              style: const TextStyle(
-                                  fontSize: 10, color: AppPalette.subtleInk),
+                              style: TextStyle(
+                                  fontSize: 10, color: scheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -303,7 +304,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 4),
               Text(
                 selected.publicNote,
-                style: const TextStyle(fontSize: 12, color: AppPalette.muted),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               if (selected.lastSeenPlace.isNotEmpty)
                 Text('${widget.l10n.tr('last_seen_place')} · ${selected.lastSeenPlace}'),
@@ -347,8 +348,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             : AppPalette.mint400,
                         tintOpacity: 0.42,
                         borderColor: selected.status == ItemStatus.safe
-                            ? AppPalette.amber200
-                            : AppPalette.subtleInk,
+                            ? AppPalette.warning(context)
+                            : scheme.onSurfaceVariant,
                         child: Center(
                           child: Text(
                             selected.status == ItemStatus.safe
@@ -369,8 +370,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     child: TextButton.icon(
                       onPressed: () => widget.store.rotateSlug(selected),
-                      icon: const Icon(Icons.refresh,
-                          size: 15, color: AppPalette.subtleInk),
+                      icon: Icon(Icons.refresh,
+                          size: 15, color: scheme.onSurfaceVariant),
                       label: Text(widget.l10n.tr('rotate_tag'),
                           style: TextStyle(fontSize: 11)),
                     ),
@@ -378,12 +379,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     child: TextButton.icon(
                       onPressed: () => widget.store.deleteItem(selected.id),
-                      icon: const Icon(Icons.delete_outline,
-                          size: 15, color: AppPalette.amber200),
+                      icon: Icon(Icons.delete_outline,
+                          size: 15, color: AppPalette.warning(context)),
                       label: Text(
                         widget.l10n.tr('delete'),
                         style:
-                            TextStyle(fontSize: 11, color: AppPalette.amber200),
+                            TextStyle(fontSize: 11, color: AppPalette.warning(context)),
                       ),
                     ),
                   ),
@@ -431,10 +432,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           : activePing.isResolved
                               ? widget.l10n.tr('handoff_closed')
                               : widget.l10n.tr('finder_report'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppPalette.ink,
+                        color: scheme.onSurface,
                       ),
                     ),
                     if (!activePing.blocked)
@@ -444,7 +445,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Text(
                           widget.l10n.tr('block'),
                           style: TextStyle(
-                              fontSize: 11, color: AppPalette.amber200),
+                              fontSize: 11, color: AppPalette.warning(context)),
                         ),
                       ),
                   ],
@@ -470,8 +471,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   else if (activePing.lat != null && activePing.lng != null)
                     Text(
                       '${activePing.lat!.toStringAsFixed(4)}, ${activePing.lng!.toStringAsFixed(4)} (±${activePing.accuracyM ?? 15}m)',
-                      style: const TextStyle(
-                          fontSize: 11, color: AppPalette.subtleInk),
+                      style: TextStyle(
+                          fontSize: 11, color: scheme.onSurfaceVariant),
                     ),
                 ],
                 if (activePing.note.isNotEmpty) ...[

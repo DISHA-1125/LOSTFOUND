@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/silent_ping_models.dart';
 import '../i18n/app_localizations.dart';
 import '../state/silent_ping_store.dart';
-import '../theme/app_palette.dart';
 
 class LiveLocationShare extends StatefulWidget {
   const LiveLocationShare(
@@ -265,7 +264,7 @@ class _LiveLocationDetailsState extends State<LiveLocationDetails> {
             Text('$lat, $lng · ±${point.accuracy.round()} m'),
             Text(
                 'Last GPS fix ${TimeOfDay.fromDateTime(point.capturedAt).format(context)}',
-                style: const TextStyle(color: AppPalette.muted)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             TextButton.icon(
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: Text(AppLocalizations.of(context).tr('open_map')),

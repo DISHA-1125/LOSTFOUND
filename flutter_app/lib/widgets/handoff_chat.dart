@@ -84,7 +84,7 @@ class _HandoffChatState extends State<HandoffChat> {
   @override
   Widget build(BuildContext context) {
     final dark =
-        _dark ?? MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+        _dark ?? Theme.of(context).brightness == Brightness.dark;
     final theme = dark
         ? ThemeData.dark(useMaterial3: true).copyWith(
             colorScheme: const ColorScheme.dark(
@@ -98,11 +98,13 @@ class _HandoffChatState extends State<HandoffChat> {
                   displayColor: AppPalette.surface,
                 ),
           )
-        : Theme.of(context);
+        : Theme.of(context).brightness == Brightness.dark
+            ? AppPalette.lightTheme()
+            : Theme.of(context);
     return Theme(
       data: theme,
       child: Material(
-        color: dark ? AppPalette.deepSlate : Colors.transparent,
+        color: dark ? AppPalette.deepSlate : theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(12),

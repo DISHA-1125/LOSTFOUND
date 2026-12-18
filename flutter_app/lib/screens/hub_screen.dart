@@ -17,6 +17,7 @@ class HubScreen extends StatefulWidget {
 class _HubScreenState extends State<HubScreen> {
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final active = widget.store.pings.where((p) => !p.isResolved).toList();
     final totalScans =
         widget.store.items.fold<int>(0, (s, i) => s + i.scanCount);
@@ -42,7 +43,7 @@ class _HubScreenState extends State<HubScreen> {
                   children: [
                     Text(widget.l10n.tr('scans'),
                         style: TextStyle(
-                            fontSize: 10, color: AppPalette.subtleInk)),
+                            fontSize: 10, color: scheme.onSurfaceVariant)),
                     Text('$totalScans',
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
@@ -59,7 +60,7 @@ class _HubScreenState extends State<HubScreen> {
                   children: [
                     Text(widget.l10n.tr('verified'),
                         style: TextStyle(
-                            fontSize: 10, color: AppPalette.subtleInk)),
+                            fontSize: 10, color: scheme.onSurfaceVariant)),
                     Text('$verified',
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
@@ -76,7 +77,7 @@ class _HubScreenState extends State<HubScreen> {
                   children: [
                     Text(widget.l10n.tr('queued'),
                         style: TextStyle(
-                            fontSize: 10, color: AppPalette.subtleInk)),
+                            fontSize: 10, color: scheme.onSurfaceVariant)),
                     Text(
                       '${widget.store.offlineQueue.length}',
                       style: const TextStyle(

@@ -22,6 +22,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       key: const PageStorageKey<String>('home-scroll'),
       primary: false,
@@ -35,7 +36,7 @@ class HomeScreen extends StatelessWidget {
             Text(l10n.tr('live_tags'),
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppPalette.deepSlate,
+                      color: scheme.onSurface,
                     )),
             const SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 8, children: [
@@ -46,8 +47,8 @@ class HomeScreen extends StatelessWidget {
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                    foregroundColor: AppPalette.deepTeal,
-                    side: const BorderSide(color: AppPalette.outline)),
+                    foregroundColor: scheme.primary,
+                    side: BorderSide(color: scheme.outline)),
                 onPressed: () => onNavigateTab(2),
                 icon: const Icon(Icons.print_outlined, size: 18),
                 label: Text(l10n.tr('print_qr')),
@@ -80,17 +81,17 @@ class HomeScreen extends StatelessWidget {
                             item.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppPalette.ink,
+                              color: scheme.onSurface,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '/s/${item.qrSlug} · ${item.bountyLabel}',
-                            style: const TextStyle(
-                                fontSize: 11, color: AppPalette.subtleInk),
+                            style: TextStyle(
+                                fontSize: 11, color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -116,6 +117,7 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final isLost = status == ItemStatus.lost;
     final label = switch (status) {
       ItemStatus.safe => l10n.tr('safe'),
@@ -127,12 +129,12 @@ class _StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: isLost
             ? AppPalette.copper500.withValues(alpha: 0.12)
-            : AppPalette.surface.withValues(alpha: 0.6),
+            : scheme.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
           color: isLost
-              ? AppPalette.amber200
-              : AppPalette.subtleInk.withValues(alpha: 0.4),
+              ? AppPalette.warning(context)
+              : scheme.onSurfaceVariant.withValues(alpha: 0.4),
         ),
       ),
       child: Text(
@@ -140,7 +142,7 @@ class _StatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
-          color: isLost ? AppPalette.copper800 : AppPalette.ink,
+          color: isLost ? AppPalette.warning(context) : scheme.onSurface,
         ),
       ),
     );

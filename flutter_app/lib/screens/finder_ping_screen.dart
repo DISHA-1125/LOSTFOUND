@@ -12,6 +12,7 @@ import '../theme/app_palette.dart';
 import '../widgets/recovery_qr.dart';
 import '../widgets/live_location.dart';
 import '../widgets/language_button.dart';
+import '../widgets/theme_button.dart';
 import '../widgets/handoff_chat.dart';
 
 class FinderPingScreen extends StatefulWidget {
@@ -279,15 +280,16 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final item = widget.store.findBySlug(widget.slug);
     if (item == null) {
       final lookupUnavailable = widget.store.hasBackend &&
           !widget.store.hasLoadedBackendState;
       return Scaffold(
-        backgroundColor: AppPalette.canvas,
+        backgroundColor: scheme.surface,
         appBar: AppBar(
             backgroundColor: Colors.transparent,
-            actions: [LanguageButton(store: widget.store)]),
+            actions: [ThemeButton(store: widget.store), LanguageButton(store: widget.store)]),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -295,7 +297,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.qr_code_scanner, color: AppPalette.pine600),
+                  Icon(Icons.qr_code_scanner, color: scheme.primary),
                   const SizedBox(height: 12),
                   Text(widget.l10n.tr(lookupUnavailable
                           ? 'tag_lookup_unavailable' : 'unknown_tag'),
@@ -335,7 +337,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         (widget.store.isOnline && _photoBytes != null && _gpsCapturedAt != null));
     final expired = handoff?.expiresAt?.isAfter(DateTime.now()) == false;
     return Scaffold(
-      backgroundColor: AppPalette.canvas,
+      backgroundColor: scheme.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -343,7 +345,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
           Text(widget.l10n.tr(ownerView ? 'owner_preview' : 'finder_view'),
               style: Theme.of(context).textTheme.labelSmall),
         ]),
-        actions: [LanguageButton(store: widget.store)],
+        actions: [ThemeButton(store: widget.store), LanguageButton(store: widget.store)],
       ),
       body: FloralBackdrop(
         child: Align(
@@ -539,18 +541,18 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.qr_code_2,
-                                color: AppPalette.pine600),
+                            Icon(Icons.qr_code_2,
+                                color: scheme.primary),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(item.category,
                                   style:
-                                      const TextStyle(color: AppPalette.muted)),
+                                      TextStyle(color: scheme.onSurfaceVariant)),
                             ),
                             if (item.status == ItemStatus.lost)
                               Text(widget.l10n.tr('lost'),
-                                  style: const TextStyle(
-                                      color: AppPalette.amber200)),
+                                  style: TextStyle(
+                                      color: AppPalette.warning(context))),
                           ],
                         ),
                         if (item.publicNote.trim().isNotEmpty) ...[
@@ -567,7 +569,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                             item.bountyLabel.trim().isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(item.bountyLabel,
-                              style: const TextStyle(color: AppPalette.muted)),
+                              style: TextStyle(color: scheme.onSurfaceVariant)),
                         ],
                       ],
                     ),
