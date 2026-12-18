@@ -72,6 +72,18 @@ void main() {
     expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
     expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
 
+    await tester.tap(find.byTooltip('Choose background color'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Peach'));
+    await tester.pump();
+    final peachPreview = find.byWidgetPredicate((widget) => widget is Container &&
+        widget.decoration is BoxDecoration &&
+        (widget.decoration as BoxDecoration).color == AppPalette.peach);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: peachPreview), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.peach));
+
     await tester.enterText(background, '#234567');
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());

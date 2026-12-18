@@ -99,6 +99,8 @@ class _StudioScreenState extends State<StudioScreen> {
       TextEditingController(text: _asHex(_appColors.background));
   final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
   late final _prefs = SharedPreferences.getInstance();
+  Color _lastBackground = _appColors.background;
+  Color _lastAccent = _appColors.accent;
 
   String? _itemId;
   int _grid = 1;
@@ -126,10 +128,12 @@ class _StudioScreenState extends State<StudioScreen> {
   static String _asHex(Color color) =>
       '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
-  ({Color background, Color accent, Color ink}) get _colors {
-    final background =
-        _parseColor(_backgroundHex.text) ?? _appColors.background;
-    final accent = _parseColor(_accentHex.text) ?? _appColors.accent;
+  ({Color background, Color accent, Color ink}) _stickerColors({
+    Color? background,
+    Color? accent,
+  }) {
+    background ??= _parseColor(_backgroundHex.text) ?? _lastBackground;
+    accent ??= _parseColor(_accentHex.text) ?? _lastAccent;
     return (
       background: background,
       accent: accent,
@@ -140,6 +144,8 @@ class _StudioScreenState extends State<StudioScreen> {
               : Colors.white,
     );
   }
+
+  ({Color background, Color accent, Color ink}) get _colors => _stickerColors();
 
   @override
   void initState() {
@@ -175,6 +181,7 @@ class _StudioScreenState extends State<StudioScreen> {
         _backgroundHex.text = background ?? _backgroundHex.text;
         _accentHex.text = accent ?? _accentHex.text;
       }
+      _rememberValidColors();
     } catch (_) {
       // The editor can start with its default design if local storage is unavailable.
     } finally {
@@ -183,7 +190,10 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   void _update(VoidCallback update) {
-    setState(update);
+    setState(() {
+      update();
+      _rememberValidColors();
+    });
     final design = {
       'grid': _grid,
       'letter': _letter,
@@ -204,6 +214,11 @@ class _StudioScreenState extends State<StudioScreen> {
     unawaited(_prefs.then<void>((prefs) async {
       await prefs.setString(_preferenceKey, jsonEncode(design));
     }).catchError((Object _) {}));
+  }
+
+  void _rememberValidColors() {
+    _lastBackground = _parseColor(_backgroundHex.text) ?? _lastBackground;
+    _lastAccent = _parseColor(_accentHex.text) ?? _lastAccent;
   }
 
   @override
@@ -490,9 +505,9 @@ class _StudioScreenState extends State<StudioScreen> {
                         ),
                         const SizedBox(height: 12),
                         Row(children: [
-                          Expanded(child: _colorField(_backgroundHex, 'Background')),
+                          Expanded(child: _colorField(preview, background: true)),
                           const SizedBox(width: 12),
-                          Expanded(child: _colorField(_accentHex, 'Accent')),
+                          Expanded(child: _colorField(preview, background: false)),
                         ]),
                         const SizedBox(height: 12),
                         DropdownButtonFormField<_StickerDecoration>(
@@ -610,47 +625,100 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _colorField(TextEditingController controller, String label) =>
-      TextField(
-        controller: controller,
-        maxLength: 7,
-        onChanged: (_) => _update(() {}),
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: '#112233',
-          counterText: '',
-          errorText:
-              _parseColor(controller.text) == null ? 'Use #RRGGBB' : null,
-          prefixIcon: IconButton(
-            tooltip: 'Choose ${label.toLowerCase()} color',
-            icon: Icon(Icons.circle,
-                size: 20, color: _parseColor(controller.text)),
-            onPressed: () async {
-              final color = await showDialog<Color>(
-                context: context,
-                builder: (context) => SimpleDialog(
-                  title: Text('$label color'),
-                  children: [
-                    for (final (name, color) in _swatches)
-                      ListTile(
-                        leading: CircleAvatar(backgroundColor: color, radius: 12),
-                        title: Text(name),
-                        selected: _parseColor(controller.text) == color,
-                        onTap: () => Navigator.pop(context, color),
-                      ),
-                  ],
-                ),
-              );
-              if (mounted && color != null) {
-                _update(() => controller.text = _asHex(color));
-              }
-            },
-          ),
+  Widget _colorField(TrackedItem preview, {required bool background}) {
+    final controller = background ? _backgroundHex : _accentHex;
+    final label = background ? 'Background' : 'Accent';
+    final current = background ? _lastBackground : _lastAccent;
+    return TextField(
+      controller: controller,
+      maxLength: 7,
+      onChanged: (value) {
+        if (_parseColor(value) == null) {
+          setState(() {});
+        } else {
+          _update(() {});
+        }
+      },
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: '#112233',
+        counterText: '',
+        errorText: _parseColor(controller.text) == null ? 'Use #RRGGBB' : null,
+        prefixIcon: IconButton(
+          tooltip: 'Choose ${label.toLowerCase()} color',
+          icon: Icon(Icons.circle, size: 20, color: current),
+          onPressed: () => _chooseColor(preview, background: background),
         ),
-      );
+      ),
+    );
+  }
 
-  Widget _stickerPreview(TrackedItem item) {
-    final colors = _colors;
+  Future<void> _chooseColor(TrackedItem item, {required bool background}) async {
+    final label = background ? 'Background color' : 'Accent color';
+    var selected = background ? _lastBackground : _lastAccent;
+    final color = await showDialog<Color>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, updatePicker) => AlertDialog(
+          title: Text(label),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 320,
+                child: _stickerPreview(
+                  item,
+                  background: background ? selected : null,
+                  accent: background ? null : selected,
+                ),
+              ),
+              if (!background && _decoration == _StickerDecoration.plain)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Choose a stripe or frame to show the accent.'),
+                ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (name, swatch) in _swatches)
+                    IconButton(
+                      tooltip: name,
+                      isSelected: selected == swatch,
+                      style: IconButton.styleFrom(backgroundColor: swatch),
+                      icon: const Icon(Icons.circle_outlined, color: Colors.transparent),
+                      selectedIcon: Icon(
+                        Icons.check,
+                        color: swatch.computeLuminance() > 0.179 ? Colors.black : Colors.white,
+                      ),
+                      onPressed: () => updatePicker(() => selected = swatch),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || color == null) return;
+    final controller = background ? _backgroundHex : _accentHex;
+    _update(() => controller.text = _asHex(color));
+  }
+
+  Widget _stickerPreview(TrackedItem item, {Color? background, Color? accent}) {
+    final colors = _stickerColors(background: background, accent: accent);
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment:
