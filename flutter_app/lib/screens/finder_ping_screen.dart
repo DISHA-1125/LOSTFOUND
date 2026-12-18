@@ -130,8 +130,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
       if (picked != null) {
         final bytes = await picked.readAsBytes();
         if (!mounted) return;
-        if (bytes.length > 270000) {
-          _showError(const LiveActionError('Photo too large. Choose a JPEG or PNG under 270 KB.'));
+        if (bytes.length > 500000) {
+          _showError(const LiveActionError('Photo too large. Choose a JPEG or PNG up to 500 KB.'));
           return;
         }
         setState(() {

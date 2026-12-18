@@ -93,11 +93,15 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       throw new RequestError(400, 'Capture a fresh GPS location before reporting this item.');
     }
     const photo = input.proofPhoto;
-    if (typeof photo !== 'string' || photo.length > 360_000 ||
+    const maxPhotoBytes = 500_000;
+    if (typeof photo !== 'string' || photo.length > 4 * Math.ceil(maxPhotoBytes / 3) ||
         !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) {
-      throw new RequestError(400, 'Add a JPEG or PNG photo under 270 KB.');
+      throw new RequestError(400, 'Add a JPEG or PNG photo up to 500 KB.');
     }
     const bytes = Buffer.from(photo, 'base64');
+    if (bytes.length > maxPhotoBytes) {
+      throw new RequestError(400, 'Add a JPEG or PNG photo up to 500 KB.');
+    }
     const [width, height] = photoDimensions(bytes);
     if (bytes.toString('base64') !== photo || !width || !height || width > 4096 || height > 4096) {
       throw new RequestError(400, 'Add a valid JPEG or PNG photo.');
