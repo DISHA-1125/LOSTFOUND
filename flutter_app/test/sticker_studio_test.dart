@@ -78,11 +78,12 @@ void main() {
     await tester.pump();
     final peachPreview = find.byWidgetPredicate((widget) => widget is Container &&
         widget.decoration is BoxDecoration &&
-        (widget.decoration as BoxDecoration).color == AppPalette.peach);
-    expect(find.descendant(of: find.byType(AlertDialog), matching: peachPreview), findsOneWidget);
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+        (widget.decoration as BoxDecoration).color == AppPalette.peach &&
+        (widget.decoration as BoxDecoration).borderRadius != null);
+    expect(peachPreview, findsOneWidget);
     expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.peach));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
 
     await tester.enterText(background, '#234567');
     await tester.pumpAndSettle();
@@ -96,6 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('App colors').last);
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
     expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
   });

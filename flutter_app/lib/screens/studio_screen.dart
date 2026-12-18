@@ -99,6 +99,11 @@ class _StudioScreenState extends State<StudioScreen> {
       TextEditingController(text: _asHex(_appColors.background));
   final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
   late final _prefs = SharedPreferences.getInstance();
+  final _previewAnchor = GlobalKey();
+  bool? _editingBackground;
+  Timer? _pendingSave;
+  String? _previewUrl;
+  Widget? _previewQr;
   Color _lastBackground = _appColors.background;
   Color _lastAccent = _appColors.accent;
 
@@ -128,12 +133,9 @@ class _StudioScreenState extends State<StudioScreen> {
   static String _asHex(Color color) =>
       '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
-  ({Color background, Color accent, Color ink}) _stickerColors({
-    Color? background,
-    Color? accent,
-  }) {
-    background ??= _parseColor(_backgroundHex.text) ?? _lastBackground;
-    accent ??= _parseColor(_accentHex.text) ?? _lastAccent;
+  ({Color background, Color accent, Color ink}) get _colors {
+    final background = _lastBackground;
+    final accent = _lastAccent;
     return (
       background: background,
       accent: accent,
@@ -144,8 +146,6 @@ class _StudioScreenState extends State<StudioScreen> {
               : Colors.white,
     );
   }
-
-  ({Color background, Color accent, Color ink}) get _colors => _stickerColors();
 
   @override
   void initState() {
@@ -194,6 +194,12 @@ class _StudioScreenState extends State<StudioScreen> {
       update();
       _rememberValidColors();
     });
+    _pendingSave?.cancel();
+    _pendingSave = Timer(const Duration(milliseconds: 300), _saveDesign);
+  }
+
+  void _saveDesign() {
+    _pendingSave = null;
     final design = {
       'grid': _grid,
       'letter': _letter,
@@ -223,6 +229,10 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
+    if (_pendingSave != null) {
+      _pendingSave!.cancel();
+      _saveDesign();
+    }
     _caption.dispose();
     _backgroundHex.dispose();
     _accentHex.dispose();
@@ -425,207 +435,214 @@ class _StudioScreenState extends State<StudioScreen> {
       primary: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
-        GlassCard(
-          child: preview == null
-              ? const Text('Add an item in My Items to make a QR sticker.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(selected?.id),
-                      initialValue: selected?.id ?? '',
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Items to print'),
-                      items: [
-                        const DropdownMenuItem(value: '', child: Text('All items')),
-                        for (final item in items)
-                          DropdownMenuItem(
-                              value: item.id,
-                              child: Text(item.name, overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (id) => _update(() => _itemId = id),
-                    ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 390),
-                        child: _stickerPreview(preview),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: preview == null
+                ? const Text('Add an item in My Items to make a QR sticker.')
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(selected?.id),
+                        initialValue: selected?.id ?? '',
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Items to print'),
+                        items: [
+                          const DropdownMenuItem(value: '', child: Text('All items')),
+                          for (final item in items)
+                            DropdownMenuItem(
+                                value: item.id,
+                                child: Text(item.name, overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (id) => _update(() => _itemId = id),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: canExport && !_exporting
-                          ? () => _exportPdf(selected == null ? items : [selected])
-                          : null,
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      label: Text(widget.l10n.tr('export_pdf')),
-                    ),
-                    ExpansionTile(
-                      leading: const Icon(Icons.tune),
-                      tilePadding: EdgeInsets.zero,
-                      title: const Text('Customize'),
-                      children: [
-                        DropdownButtonFormField<int>(
-                          key: ValueKey(presetIndex),
-                          initialValue: presetIndex,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Color palette'),
-                          items: [
-                            for (var index = 0; index < _presets.length; index++)
-                              DropdownMenuItem(
-                                value: index,
-                                child: Text(_presets[index].name),
-                              ),
-                            const DropdownMenuItem(value: -1, enabled: false, child: Text('Custom colors')),
-                          ],
-                          onChanged: (value) {
-                            if (value == null || value == -1) return;
-                            final preset = _presets[value];
-                            _update(() {
-                              _backgroundHex.text = _asHex(preset.background);
-                              _accentHex.text = _asHex(preset.accent);
-                            });
-                          },
+                      const SizedBox(height: 16),
+                      Center(
+                        key: _previewAnchor,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 390),
+                          child: _stickerPreview(preview),
                         ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<_StickerFont>(
-                          initialValue: _font,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Font'),
-                          items: [
-                            for (final font in _StickerFont.values)
-                              DropdownMenuItem(
-                                value: font,
-                                child: Text(font.label, style: TextStyle(fontFamily: font.family)),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) _update(() => _font = value);
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(child: _colorField(preview, background: true)),
-                          const SizedBox(width: 12),
-                          Expanded(child: _colorField(preview, background: false)),
-                        ]),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<_StickerDecoration>(
-                          initialValue: _decoration,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Border style'),
-                          items: [
-                            for (final decoration in _StickerDecoration.values)
-                              DropdownMenuItem(
-                                value: decoration,
-                                child: Text(decoration.label),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) _update(() => _decoration = value);
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<bool>(
-                          initialValue: _stacked,
-                          decoration: const InputDecoration(labelText: 'Layout'),
-                          items: const [
-                            DropdownMenuItem(value: false, child: Text('Side by side')),
-                            DropdownMenuItem(value: true, child: Text('Stacked')),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) _update(() => _stacked = value);
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _caption,
-                          maxLength: 48,
-                          onChanged: (_) => _update(() {}),
-                          decoration: InputDecoration(
-                            labelText: 'Sticker text',
-                            hintText: widget.l10n.tr('scan_if_found'),
-                          ),
-                        ),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          FilterChip(
-                            label: const Text('Rounded corners'),
-                            selected: _roundCorners,
-                            onSelected: (value) => _update(() => _roundCorners = value),
-                          ),
-                          FilterChip(
-                            label: const Text('Item name'),
-                            selected: _showName,
-                            onSelected: (value) => _update(() => _showName = value),
-                          ),
-                          FilterChip(
-                            label: const Text('Tag ID'),
-                            selected: _showTag,
-                            onSelected: (value) => _update(() => _showTag = value),
-                          ),
-                        ]),
-                        TextButton.icon(
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(
-                                text: widget.store.itemQr(preview.qrSlug)));
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(widget.l10n.tr('item_link_copied'))));
-                          },
-                          icon: const Icon(Icons.link, size: 18),
-                          label: Text(widget.l10n.tr('copy_item_link')),
-                        ),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: const Text('Print settings'),
-                      children: [
-                        Row(children: [
-                          Expanded(
-                              child: DropdownButtonFormField<bool>(
-                            initialValue: _letter,
-                            decoration: const InputDecoration(labelText: 'Paper'),
-                            items: const [
-                              DropdownMenuItem(value: false, child: Text('A4')),
-                              DropdownMenuItem(value: true, child: Text('Letter'))
-                            ],
-                            onChanged: (value) {
-                              if (value != null) _update(() => _letter = value);
-                            },
-                          )),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: DropdownButtonFormField<int>(
-                            initialValue: _grid,
-                            decoration: const InputDecoration(labelText: 'Sheet grid'),
+                      ),
+                      if (_editingBackground case final background?)
+                        _inlineSwatches(background: background),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: canExport && !_exporting
+                            ? () => _exportPdf(selected == null ? items : [selected])
+                            : null,
+                        icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                        label: Text(widget.l10n.tr('export_pdf')),
+                      ),
+                      ExpansionTile(
+                        leading: const Icon(Icons.tune),
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Customize'),
+                        children: [
+                          DropdownButtonFormField<int>(
+                            key: ValueKey(presetIndex),
+                            initialValue: presetIndex,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Color palette'),
                             items: [
-                              for (var index = 0; index < _grids.length; index++)
+                              for (var index = 0; index < _presets.length; index++)
                                 DropdownMenuItem(
-                                    value: index,
-                                    child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
+                                  value: index,
+                                  child: Text(_presets[index].name),
+                                ),
+                              const DropdownMenuItem(value: -1, enabled: false, child: Text('Custom colors')),
                             ],
                             onChanged: (value) {
-                              if (value != null) _update(() => _grid = value);
+                              if (value == null || value == -1) return;
+                              final preset = _presets[value];
+                              _update(() {
+                                _backgroundHex.text = _asHex(preset.background);
+                                _accentHex.text = _asHex(preset.accent);
+                              });
                             },
-                          )),
-                        ]),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Cut guides'),
-                          value: _cutGuides,
-                          onChanged: (value) => _update(() => _cutGuides = value),
-                        ),
-                      ],
-                    ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<_StickerFont>(
+                            initialValue: _font,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Font'),
+                            items: [
+                              for (final font in _StickerFont.values)
+                                DropdownMenuItem(
+                                  value: font,
+                                  child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _font = value);
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          Row(children: [
+                            Expanded(child: _colorField(background: true)),
+                            const SizedBox(width: 12),
+                            Expanded(child: _colorField(background: false)),
+                          ]),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<_StickerDecoration>(
+                            initialValue: _decoration,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Border style'),
+                            items: [
+                              for (final decoration in _StickerDecoration.values)
+                                DropdownMenuItem(
+                                  value: decoration,
+                                  child: Text(decoration.label),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _decoration = value);
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<bool>(
+                            initialValue: _stacked,
+                            decoration: const InputDecoration(labelText: 'Layout'),
+                            items: const [
+                              DropdownMenuItem(value: false, child: Text('Side by side')),
+                              DropdownMenuItem(value: true, child: Text('Stacked')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _stacked = value);
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _caption,
+                            maxLength: 48,
+                            onChanged: (_) => _update(() {}),
+                            decoration: InputDecoration(
+                              labelText: 'Sticker text',
+                              hintText: widget.l10n.tr('scan_if_found'),
+                            ),
+                          ),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            FilterChip(
+                              label: const Text('Rounded corners'),
+                              selected: _roundCorners,
+                              onSelected: (value) => _update(() => _roundCorners = value),
+                            ),
+                            FilterChip(
+                              label: const Text('Item name'),
+                              selected: _showName,
+                              onSelected: (value) => _update(() => _showName = value),
+                            ),
+                            FilterChip(
+                              label: const Text('Tag ID'),
+                              selected: _showTag,
+                              onSelected: (value) => _update(() => _showTag = value),
+                            ),
+                          ]),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(ClipboardData(
+                                  text: widget.store.itemQr(preview.qrSlug)));
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(widget.l10n.tr('item_link_copied'))));
+                            },
+                            icon: const Icon(Icons.link, size: 18),
+                            label: Text(widget.l10n.tr('copy_item_link')),
+                          ),
+                        ],
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Print settings'),
+                        children: [
+                          Row(children: [
+                            Expanded(
+                                child: DropdownButtonFormField<bool>(
+                              initialValue: _letter,
+                              decoration: const InputDecoration(labelText: 'Paper'),
+                              items: const [
+                                DropdownMenuItem(value: false, child: Text('A4')),
+                                DropdownMenuItem(value: true, child: Text('Letter'))
+                              ],
+                              onChanged: (value) {
+                                if (value != null) _update(() => _letter = value);
+                              },
+                            )),
+                            const SizedBox(width: 12),
+                            Expanded(
+                                child: DropdownButtonFormField<int>(
+                              initialValue: _grid,
+                              decoration: const InputDecoration(labelText: 'Sheet grid'),
+                              items: [
+                                for (var index = 0; index < _grids.length; index++)
+                                  DropdownMenuItem(
+                                      value: index,
+                                      child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) _update(() => _grid = value);
+                              },
+                            )),
+                          ]),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Cut guides'),
+                            value: _cutGuides,
+                            onChanged: (value) => _update(() => _cutGuides = value),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _colorField(TrackedItem preview, {required bool background}) {
+  Widget _colorField({required bool background}) {
     final controller = background ? _backgroundHex : _accentHex;
     final label = background ? 'Background' : 'Accent';
     final current = background ? _lastBackground : _lastAccent;
@@ -647,78 +664,82 @@ class _StudioScreenState extends State<StudioScreen> {
         prefixIcon: IconButton(
           tooltip: 'Choose ${label.toLowerCase()} color',
           icon: Icon(Icons.circle, size: 20, color: current),
-          onPressed: () => _chooseColor(preview, background: background),
+          onPressed: () => _showSwatches(background: background),
         ),
       ),
     );
   }
 
-  Future<void> _chooseColor(TrackedItem item, {required bool background}) async {
-    final label = background ? 'Background color' : 'Accent color';
-    var selected = background ? _lastBackground : _lastAccent;
-    final color = await showDialog<Color>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, updatePicker) => AlertDialog(
-          title: Text(label),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 320,
-                child: _stickerPreview(
-                  item,
-                  background: background ? selected : null,
-                  accent: background ? null : selected,
-                ),
-              ),
-              if (!background && _decoration == _StickerDecoration.plain)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Choose a stripe or frame to show the accent.'),
-                ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final (name, swatch) in _swatches)
-                    IconButton(
-                      tooltip: name,
-                      isSelected: selected == swatch,
-                      style: IconButton.styleFrom(backgroundColor: swatch),
-                      icon: const Icon(Icons.circle_outlined, color: Colors.transparent),
-                      selectedIcon: Icon(
-                        Icons.check,
-                        color: swatch.computeLuminance() > 0.179 ? Colors.black : Colors.white,
-                      ),
-                      onPressed: () => updatePicker(() => selected = swatch),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
+  void _showSwatches({required bool background}) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _editingBackground = background);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final preview = _previewAnchor.currentContext;
+      if (mounted && preview != null) {
+        Scrollable.ensureVisible(preview, alignment: 0.05);
+      }
+    });
+  }
+
+  Widget _inlineSwatches({required bool background}) {
+    final selected = background ? _lastBackground : _lastAccent;
+    final controller = background ? _backgroundHex : _accentHex;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(background ? 'Background color' : 'Accent color')),
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, selected),
-              child: const Text('Apply'),
+              onPressed: () => setState(() => _editingBackground = null),
+              child: const Text('Done'),
             ),
           ],
         ),
-      ),
+        if (!background && _decoration == _StickerDecoration.plain)
+          const Text('Choose a stripe or frame to show the accent.'),
+        Wrap(
+          children: [
+            for (final (name, swatch) in _swatches)
+              Semantics(
+                selected: selected == swatch,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => _update(() => controller.text = _asHex(swatch)),
+                  child: Tooltip(
+                    message: name,
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: swatch,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.outline),
+                          ),
+                          child: selected == swatch
+                              ? Icon(Icons.check, size: 17,
+                                  color: swatch.computeLuminance() > 0.179
+                                      ? Colors.black
+                                      : Colors.white)
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
-    if (!mounted || color == null) return;
-    final controller = background ? _backgroundHex : _accentHex;
-    _update(() => controller.text = _asHex(color));
   }
 
-  Widget _stickerPreview(TrackedItem item, {Color? background, Color? accent}) {
-    final colors = _stickerColors(background: background, accent: accent);
+  Widget _stickerPreview(TrackedItem item) {
+    final colors = _colors;
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment:
@@ -742,7 +763,12 @@ class _StudioScreenState extends State<StudioScreen> {
               color: colors.ink, fontSize: 11, fontFamily: _font.family)),
       ],
     );
-    final qr = RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 96);
+    final url = widget.store.itemQr(item.qrSlug);
+    if (_previewUrl != url) {
+      _previewUrl = url;
+      _previewQr = RepaintBoundary(child: RecoveryQr(data: url, size: 96));
+    }
+    final qr = _previewQr!;
     final radius = BorderRadius.circular(_roundCorners ? 9 : 0);
     final face = Container(
       width: double.infinity,
