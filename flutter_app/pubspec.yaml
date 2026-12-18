@@ -31,6 +31,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/images/sepia-florals.jpg
     - assets/fonts/NotoSansTamil-OFL.txt
     - assets/fonts/NotoSansTelugu-OFL.txt
     - assets/fonts/NotoSansKannada-OFL.txt

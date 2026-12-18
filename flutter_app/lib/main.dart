@@ -290,40 +290,31 @@ class _MobileShellState extends State<_MobileShell> {
             ),
         ],
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedContainer(
+      body: FloralBackdrop(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: AnimatedSwitcher(
+              // Detach the camera as soon as the Scan screen is left.
+              key: ValueKey(_tab == _scanTab),
               duration: duration,
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(gradient: AppPalette.tabGradient(_tab)),
-            ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: AnimatedSwitcher(
-                // Detach the camera as soon as the Scan screen is left.
-                key: ValueKey(_tab == _scanTab),
-                duration: duration,
-                reverseDuration: duration * 0.7,
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeIn,
-                layoutBuilder: (current, previous) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (final outgoing in previous)
-                      IgnorePointer(child: ExcludeSemantics(child: outgoing)),
-                    if (current != null) current,
-                  ],
-                ),
-                transitionBuilder: _panelTransition,
-                child: KeyedSubtree(key: ValueKey(_tab), child: screens[_tab]),
+              reverseDuration: duration * 0.7,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  for (final outgoing in previous)
+                    IgnorePointer(child: ExcludeSemantics(child: outgoing)),
+                  if (current != null) current,
+                ],
               ),
+              transitionBuilder: _panelTransition,
+              child: KeyedSubtree(key: ValueKey(_tab), child: screens[_tab]),
             ),
           ),
-        ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,

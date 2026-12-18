@@ -345,10 +345,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         ]),
         actions: [LanguageButton(store: widget.store)],
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppPalette.backgroundGradient,
-        ),
+      body: FloralBackdrop(
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

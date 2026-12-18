@@ -2,21 +2,21 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppPalette {
-  static const Color canvas = Color(0xFFEDF5F7);
-  static const Color surface = Color(0xFFF9FDFD);
+  static const Color canvas = Color(0xFFF4E9DB);
+  static const Color surface = Color(0xFFFFF9F1);
   static const Color ink = Color(0xFF17313C);
   static const Color deepTeal = Color(0xFF125963);
   static const Color deepSlate = Color(0xFF102B36);
   static const Color seafoam = Color(0xFFB2E6DC);
   static const Color mist = Color(0xFFE1F2F2);
-  static const Color outline = Color(0xFFB9D0D5);
+  static const Color outline = Color(0xFFCDB9A7);
   static const Color pine600 = deepTeal;
   static const Color mint400 = seafoam;
   static const Color subtleInk = Color(0xFF405B65);
   static const Color muted = Color(0xFF4F6870);
 
   // Copper and amber
-  static const Color backdropEnd = Color(0xFFD5E9EE);
+  static const Color backdropEnd = Color(0xFFEAD9C8);
   static const Color copper800 = Color(0xFF782D31);
   static const Color copper600 = Color(0xFF922F36);
   static const Color copper500 = Color(0xFF9F3840);
@@ -29,26 +29,6 @@ class AppPalette {
   static const double scannerDefaultOpacity = 0.15;
   static const double scannerDefaultBlur = 14.0;
   static const double scannerDefaultRadius = 23.0;
-
-  static const backgroundGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [surface, canvas, backdropEnd],
-  );
-
-  static LinearGradient tabGradient(int tab) => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [surface, canvas, _tabColors[tab]],
-      );
-
-  static const _tabColors = [
-    backdropEnd,
-    Color(0xFFDDEAF3),
-    mist,
-    Color(0xFFD6EDEE),
-    Color(0xFFE0EDF2),
-  ];
 
   static ThemeData lightTheme() {
     final fieldBorder = OutlineInputBorder(
@@ -98,6 +78,36 @@ class AppPalette {
   }
 }
 
+class FloralBackdrop extends StatelessWidget {
+  const FloralBackdrop({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/sepia-florals.jpg',
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xE6FFF9F1), Color(0xBAF4E9DB)],
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -105,7 +115,7 @@ class GlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.borderRadius = 16,
     this.blur = 12,
-    this.tintColor = Colors.white,
+    this.tintColor = AppPalette.surface,
     this.tintOpacity = 0.82,
     this.borderColor = AppPalette.outline,
     this.borderOpacity = 0.88,
