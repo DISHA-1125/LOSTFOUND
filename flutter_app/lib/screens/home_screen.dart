@@ -45,10 +45,11 @@ class HomeScreen extends StatelessWidget {
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
                 label: Text(l10n.tr('my_items')),
               ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                    foregroundColor: scheme.primary,
-                    side: BorderSide(color: scheme.outline)),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.tertiaryContainer,
+                  foregroundColor: scheme.onTertiaryContainer,
+                ),
                 onPressed: () => onNavigateTab(2),
                 icon: const Icon(Icons.print_outlined, size: 18),
                 label: Text(l10n.tr('print_qr')),

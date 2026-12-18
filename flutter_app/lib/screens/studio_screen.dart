@@ -58,6 +58,11 @@ class _StudioScreenState extends State<StudioScreen> {
       background: AppPalette.backdropEnd,
       accent: AppPalette.copper800,
     ),
+    (
+      name: 'Peach & plum',
+      background: AppPalette.peach,
+      accent: AppPalette.plum,
+    ),
     (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
   static const _grids = [(2, 4), (3, 6), (4, 8)];
@@ -66,8 +71,8 @@ class _StudioScreenState extends State<StudioScreen> {
     ('Sand', AppPalette.backdropEnd),
     ('Copper', AppPalette.copper800),
     ('Midnight', AppPalette.nightSurface),
-    ('Iris', AppPalette.lightAccent),
-    ('Lavender', AppPalette.nightAccent),
+    ('Plum', AppPalette.plum),
+    ('Peach', AppPalette.peach),
     ('Teal', AppPalette.deepTeal),
     ('Seafoam', AppPalette.seafoam),
     ('Mist', AppPalette.mist),

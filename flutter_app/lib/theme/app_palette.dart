@@ -2,17 +2,19 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppPalette {
-  static const Color canvas = Color(0xFFF2EDFF);
-  static const Color surface = Color(0xFFFFFAFF);
-  static const Color lightAccent = Color(0xFF4938B2);
-  static const Color nightSurface = Color(0xFF221C38);
-  static const Color nightAccent = Color(0xFFCEC0FF);
+  static const Color canvas = Color(0xFFF5EADB);
+  static const Color surface = Color(0xFFFFF8EC);
+  static const Color lightAccent = Color(0xFF15595C);
+  static const Color nightSurface = Color(0xFF23282F);
+  static const Color nightAccent = Color(0xFF9BE2D6);
+  static const Color plum = Color(0xFF704561);
+  static const Color peach = Color(0xFFF5C59F);
   static const Color ink = Color(0xFF17313C);
   static const Color deepTeal = Color(0xFF125963);
   static const Color deepSlate = Color(0xFF102B36);
   static const Color seafoam = Color(0xFFB2E6DC);
   static const Color mist = Color(0xFFE1F2F2);
-  static const Color outline = Color(0xFF9B8AAE);
+  static const Color outline = Color(0xFFAA8D7B);
   static const Color pine600 = deepTeal;
   static const Color mint400 = seafoam;
   static const Color subtleInk = Color(0xFF405B65);
@@ -45,28 +47,36 @@ class AppPalette {
     final scheme = dark
         ? const ColorScheme.dark(
             primary: nightAccent,
-            onPrimary: Color(0xFF261754),
-            primaryContainer: Color(0xFF46376B),
-            onPrimaryContainer: Color(0xFFF0E7FF),
-            secondary: Color(0xFF92E1EB),
-            onSecondary: Color(0xFF102E37),
-            secondaryContainer: Color(0xFF254553),
-            onSecondaryContainer: Color(0xFFD1F5FF),
+            onPrimary: Color(0xFF113631),
+            primaryContainer: Color(0xFF25494C),
+            onPrimaryContainer: Color(0xFFD0F7EE),
+            secondary: peach,
+            onSecondary: Color(0xFF3D261B),
+            secondaryContainer: Color(0xFF543729),
+            onSecondaryContainer: Color(0xFFFFE0CB),
+            tertiary: Color(0xFFE2B7D3),
+            onTertiary: Color(0xFF45253A),
+            tertiaryContainer: Color(0xFF513649),
+            onTertiaryContainer: Color(0xFFF9DCEF),
             surface: nightSurface,
-            onSurface: Color(0xFFF9F2FF),
-            onSurfaceVariant: Color(0xFFD5C9E6),
-            outline: Color(0xFF9181AB),
+            onSurface: Color(0xFFFFF4E8),
+            onSurfaceVariant: Color(0xFFE3CFC2),
+            outline: Color(0xFFA99288),
           )
         : const ColorScheme.light(
             primary: lightAccent,
-            primaryContainer: Color(0xFFE6DEFF),
-            onPrimaryContainer: Color(0xFF2B1A72),
-            secondary: Color(0xFF962E69),
-            secondaryContainer: Color(0xFFFAD9ED),
-            onSecondaryContainer: Color(0xFF5B1942),
+            primaryContainer: Color(0xFFCFEBE4),
+            onPrimaryContainer: Color(0xFF153F3B),
+            secondary: Color(0xFF8A492B),
+            secondaryContainer: Color(0xFFF8D7BD),
+            onSecondaryContainer: Color(0xFF63301B),
+            tertiary: plum,
+            onTertiary: Colors.white,
+            tertiaryContainer: Color(0xFFF0D9E7),
+            onTertiaryContainer: Color(0xFF4D2D44),
             surface: surface,
-            onSurface: Color(0xFF251B39),
-            onSurfaceVariant: Color(0xFF5B4D70),
+            onSurface: Color(0xFF29242B),
+            onSurfaceVariant: Color(0xFF59474B),
             outline: outline,
           );
     final fieldBorder = OutlineInputBorder(
@@ -75,7 +85,7 @@ class AppPalette {
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: dark ? const Color(0xFF181326) : canvas,
+      scaffoldBackgroundColor: dark ? const Color(0xFF1C2026) : canvas,
       fontFamilyFallback: const [
         'Noto Sans Tamil',
         'Noto Sans Telugu',
@@ -105,20 +115,6 @@ class AppPalette {
 class FloralBackdrop extends StatelessWidget {
   const FloralBackdrop({super.key, required this.child});
 
-  // Map the sepia artwork to a cool, mode-specific tonal range.
-  static const _nightTones = ColorFilter.matrix(<double>[
-    0.12, 0.36, 0.04, 0, 14,
-    0.10, 0.30, 0.04, 0, 10,
-    0.17, 0.50, 0.06, 0, 30,
-    0, 0, 0, 1, 0,
-  ]);
-  static const _dayTones = ColorFilter.matrix(<double>[
-    0.10, 0.30, 0.04, 0, 139,
-    0.11, 0.33, 0.04, 0, 131,
-    0.06, 0.18, 0.02, 0, 184,
-    0, 0, 0, 1, 0,
-  ]);
-
   final Widget child;
 
   @override
@@ -127,22 +123,20 @@ class FloralBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColorFiltered(
-          colorFilter: dark ? _nightTones : _dayTones,
-          child: Image.asset(
-            'assets/images/sepia-florals.jpg',
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-          ),
+        Image.asset(
+          'assets/images/sepia-florals.jpg',
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
         ),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
+              stops: const [0, 0.48, 1],
               colors: dark
-                  ? const [Color(0x88141027), Color(0x25242349)]
-                  : const [Color(0xD1F2F0FF), Color(0x99FFDDEF)],
+                  ? const [Color(0xE0163D40), Color(0x5C33232A), Color(0xB84E263F)]
+                  : const [Color(0xD1DFF4EB), Color(0xA8FFF4DB), Color(0xBDEFD5E4)],
             ),
           ),
         ),
