@@ -44,6 +44,7 @@ class SilentPingStore extends ChangeNotifier {
   bool _locationRefresh = false;
   int _generation = 0;
   bool get hasBackend => _endpoint != null;
+  bool get hasLoadedBackendState => _revision != null;
   bool get isOwnerWorkspace => hasBackend && _publicBackend && publicFinderTag == null;
   static const _publicBackend = bool.fromEnvironment('PUBLIC_BACKEND');
   late final String? publicFinderTag =
@@ -408,7 +409,8 @@ class SilentPingStore extends ChangeNotifier {
       }
       if (!_disposed) {
         _syncTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
-          if (isOnline && (publicFinderTag == null || _finderKey != null)) {
+          if (isOnline && (publicFinderTag == null || _finderKey != null ||
+              !hasLoadedBackendState)) {
             _refresh(location: publicFinderTag == null);
           }
         });
@@ -516,13 +518,18 @@ class SilentPingStore extends ChangeNotifier {
             (!force && response.headers['etag'] == _revision)) return;
         final state = jsonDecode(response.body);
         if (state == null) return;
-        _revision = response.headers['etag'];
         await _acceptRemote((state as Map).cast<String, dynamic>());
+        if (!hasLoadedBackendState) syncError = null;
+        _revision = response.headers['etag'];
         if (!_disposed) notifyListeners();
       } catch (_) {
         // Retry when the server next publishes a revision or reconnects.
       }
     });
+  }
+
+  void retryTagLookup() {
+    if (hasBackend) _refresh(location: true);
   }
 
   @override

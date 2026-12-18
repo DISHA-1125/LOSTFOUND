@@ -281,6 +281,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   Widget build(BuildContext context) {
     final item = widget.store.findBySlug(widget.slug);
     if (item == null) {
+      final lookupUnavailable = widget.store.hasBackend &&
+          !widget.store.hasLoadedBackendState;
       return Scaffold(
         backgroundColor: AppPalette.canvas,
         appBar: AppBar(
@@ -295,10 +297,16 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                 children: [
                   const Icon(Icons.qr_code_scanner, color: AppPalette.pine600),
                   const SizedBox(height: 12),
-                  Text(widget.l10n.tr('unknown_tag'),
+                  Text(widget.l10n.tr(lookupUnavailable
+                          ? 'tag_lookup_unavailable' : 'unknown_tag'),
                       style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 12),
-                  if (widget.store.publicFinderTag == null)
+                  if (lookupUnavailable)
+                    OutlinedButton(
+                      onPressed: widget.store.retryTagLookup,
+                      child: Text(widget.l10n.tr('retry_tag_lookup')),
+                    )
+                  else if (widget.store.publicFinderTag == null)
                     OutlinedButton(
                       onPressed: () =>
                           Navigator.of(context).pushNamedAndRemoveUntil(

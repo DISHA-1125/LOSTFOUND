@@ -41,6 +41,8 @@ class AppLocalizations {
       'handed_over': 'Handed over',
       'owner_preview': 'Owner preview',
       'finder_view': 'Finder view',
+      'tag_lookup_unavailable': 'Could not check this item tag. Check your connection and try again.',
+      'retry_tag_lookup': 'Try again',
       'finder_already_claimed': 'A finder is already handling this item.',
       'no_landmark': 'No landmark',
       'send_landmark': 'Send landmark to owner',
