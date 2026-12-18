@@ -23,6 +23,17 @@ enum _StickerDecoration {
   final String label;
 }
 
+enum _StickerFont {
+  standard('Sans serif'),
+  serif('Serif', 'Noto Serif', 'assets/fonts/NotoSerif.ttf'),
+  mono('Monospace', 'Noto Sans Mono', 'assets/fonts/NotoSansMono.ttf');
+
+  const _StickerFont(this.label, [this.family, this.asset]);
+  final String label;
+  final String? family;
+  final String? asset;
+}
+
 class StudioScreen extends StatefulWidget {
   const StudioScreen({super.key, required this.store, required this.l10n});
 
@@ -84,6 +95,7 @@ class _StudioScreenState extends State<StudioScreen> {
   ];
 
   final _caption = TextEditingController();
+  final _moreOptions = ExpansibleController();
   final _backgroundHex =
       TextEditingController(text: _asHex(_appColors.background));
   final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
@@ -97,6 +109,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showTag = false;
   bool _cutGuides = true;
   _StickerDecoration _decoration = _StickerDecoration.stripe;
+  _StickerFont _font = _StickerFont.standard;
   bool _roundCorners = true;
   bool _ready = false;
   bool _exporting = false;
@@ -151,6 +164,8 @@ class _StudioScreenState extends State<StudioScreen> {
               .firstOrNull ??
           _StickerDecoration.stripe;
       _roundCorners = design['roundCorners'] != false;
+      _font = _StickerFont.values.where((font) => font.name == design['font'])
+              .firstOrNull ?? _StickerFont.standard;
       _caption.text = design['caption'] as String? ?? '';
       final background = design['background'] as String?;
       final accent = design['accent'] as String?;
@@ -179,6 +194,7 @@ class _StudioScreenState extends State<StudioScreen> {
       'cutGuides': _cutGuides,
       'decoration': _decoration.name,
       'roundCorners': _roundCorners,
+      'font': _font.name,
       'caption': _caption.text,
       'useAppColors':
           _parseColor(_backgroundHex.text) == _appColors.background &&
@@ -193,6 +209,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
+    _moreOptions.dispose();
     _caption.dispose();
     _backgroundHex.dispose();
     _accentHex.dispose();
@@ -210,6 +227,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final showTag = _showTag;
     final cutGuides = _cutGuides;
     final decoration = _decoration;
+    final fontAsset = _font.asset;
     final roundCorners = _roundCorners;
     final labels = items
         .map((item) => (
@@ -224,6 +242,7 @@ class _StudioScreenState extends State<StudioScreen> {
         for (final script in ['Tamil', 'Telugu', 'Kannada', 'Malayalam'])
           rootBundle.load('assets/fonts/NotoSans$script.ttf').then(pw.Font.ttf),
       ]);
+      final font = fontAsset == null ? null : pw.Font.ttf(await rootBundle.load(fontAsset));
       final document = pw.Document();
       const margin = 10 * PdfPageFormat.mm;
       const gap = 3 * PdfPageFormat.mm;
@@ -241,6 +260,8 @@ class _StudioScreenState extends State<StudioScreen> {
                 maxLines: 1,
                 style: pw.TextStyle(
                   fontSize: size,
+                  font: font,
+                  fontBold: font,
                   color: ink,
                   fontFallback: fallback,
                   fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
@@ -380,6 +401,8 @@ class _StudioScreenState extends State<StudioScreen> {
     final selected = items.where((item) => item.id == _itemId).firstOrNull;
     final preview = selected ?? items.firstOrNull;
     final colors = _colors;
+    final presetIndex = _presets.indexWhere((preset) =>
+        colors.background == preset.background && colors.accent == preset.accent);
     final canExport = preview != null &&
         _parseColor(_backgroundHex.text) != null &&
         _parseColor(_accentHex.text) != null;
@@ -423,74 +446,116 @@ class _StudioScreenState extends State<StudioScreen> {
             const SizedBox(height: 14),
             const Text('Create an item to preview its sticker.'),
           ],
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final decoration in _StickerDecoration.values)
-              ChoiceChip(
-                label: Text(decoration.label),
-                selected: _decoration == decoration,
-                onSelected: (_) => _update(() => _decoration = decoration),
-              ),
-            FilterChip(
-              label: const Text('Rounded corners'),
-              selected: _roundCorners,
-              onSelected: (value) => _update(() => _roundCorners = value),
-            ),
-          ]),
           const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final preset in _presets)
-              ChoiceChip(
-                avatar: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: preset.background,
-                    border: Border.all(color: preset.accent, width: 2),
-                  ),
-                  child: const SizedBox.square(dimension: 18),
+          DropdownButtonFormField<int>(
+            key: ValueKey(presetIndex),
+            initialValue: presetIndex,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Color palette'),
+            items: [
+              for (var index = 0; index < _presets.length; index++)
+                DropdownMenuItem(
+                  value: index,
+                  child: Text(_presets[index].name),
                 ),
-                label: Text(preset.name),
-                selected: colors.background == preset.background &&
-                    colors.accent == preset.accent,
-                onSelected: (_) => _update(() {
-                  _backgroundHex.text = _asHex(preset.background);
-                  _accentHex.text = _asHex(preset.accent);
-                }),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _colorField(_backgroundHex, 'Background')),
-            const SizedBox(width: 12),
-            Expanded(child: _colorField(_accentHex, 'Accent')),
-          ]),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _caption,
-            maxLength: 48,
-            onChanged: (_) => _update(() {}),
-            decoration: InputDecoration(
-                labelText: 'Sticker text',
-                hintText: widget.l10n.tr('scan_if_found')),
+              const DropdownMenuItem(value: -1, child: Text('Custom colors')),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              if (value == -1) {
+                _moreOptions.expand();
+                return;
+              }
+              final preset = _presets[value];
+              _update(() {
+                _backgroundHex.text = _asHex(preset.background);
+                _accentHex.text = _asHex(preset.accent);
+              });
+            },
           ),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            ChoiceChip(
-                label: const Text('Side by side'),
-                selected: !_stacked,
-                onSelected: (_) => _update(() => _stacked = false)),
-            ChoiceChip(
-                label: const Text('Stacked'),
-                selected: _stacked,
-                onSelected: (_) => _update(() => _stacked = true)),
-            FilterChip(
-                label: const Text('Item name'),
-                selected: _showName,
-                onSelected: (value) => _update(() => _showName = value)),
-            FilterChip(
-                label: const Text('Tag ID'),
-                selected: _showTag,
-                onSelected: (value) => _update(() => _showTag = value)),
-          ]),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<_StickerFont>(
+            initialValue: _font,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Font'),
+            items: [
+              for (final font in _StickerFont.values)
+                DropdownMenuItem(
+                  value: font,
+                  child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) _update(() => _font = value);
+            },
+          ),
+          ExpansionTile(
+            controller: _moreOptions,
+            tilePadding: EdgeInsets.zero,
+            title: const Text('More options'),
+            children: [
+              Row(children: [
+                Expanded(child: _colorField(_backgroundHex, 'Background')),
+                const SizedBox(width: 12),
+                Expanded(child: _colorField(_accentHex, 'Accent')),
+              ]),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<_StickerDecoration>(
+                initialValue: _decoration,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Border style'),
+                items: [
+                  for (final decoration in _StickerDecoration.values)
+                    DropdownMenuItem(
+                      value: decoration,
+                      child: Text(decoration.label),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) _update(() => _decoration = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<bool>(
+                initialValue: _stacked,
+                decoration: const InputDecoration(labelText: 'Layout'),
+                items: const [
+                  DropdownMenuItem(value: false, child: Text('Side by side')),
+                  DropdownMenuItem(value: true, child: Text('Stacked')),
+                ],
+                onChanged: (value) {
+                  if (value != null) _update(() => _stacked = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _caption,
+                maxLength: 48,
+                onChanged: (_) => _update(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Sticker text',
+                  hintText: widget.l10n.tr('scan_if_found'),
+                ),
+              ),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilterChip(
+                  label: const Text('Rounded corners'),
+                  selected: _roundCorners,
+                  onSelected: (value) => _update(() => _roundCorners = value),
+                ),
+                FilterChip(
+                  label: const Text('Item name'),
+                  selected: _showName,
+                  onSelected: (value) => _update(() => _showName = value),
+                ),
+                FilterChip(
+                  label: const Text('Tag ID'),
+                  selected: _showTag,
+                  onSelected: (value) => _update(() => _showTag = value),
+                ),
+              ]),
+            ],
+          ),
         ])),
         const SizedBox(height: 14),
         if (preview != null)
@@ -512,40 +577,46 @@ class _StudioScreenState extends State<StudioScreen> {
         GlassCard(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-                child: DropdownButtonFormField<bool>(
-              initialValue: _letter,
-              decoration: const InputDecoration(labelText: 'Paper'),
-              items: const [
-                DropdownMenuItem(value: false, child: Text('A4')),
-                DropdownMenuItem(value: true, child: Text('Letter'))
-              ],
-              onChanged: (value) {
-                if (value != null) _update(() => _letter = value);
-              },
-            )),
-            const SizedBox(width: 12),
-            Expanded(
-                child: DropdownButtonFormField<int>(
-              initialValue: _grid,
-              decoration: const InputDecoration(labelText: 'Sheet grid'),
-              items: [
-                for (var index = 0; index < _grids.length; index++)
-                  DropdownMenuItem(
-                      value: index,
-                      child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
-              ],
-              onChanged: (value) {
-                if (value != null) _update(() => _grid = value);
-              },
-            )),
-          ]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Cut guides'),
-            value: _cutGuides,
-            onChanged: (value) => _update(() => _cutGuides = value),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Print settings'),
+            children: [
+              Row(children: [
+                Expanded(
+                    child: DropdownButtonFormField<bool>(
+                  initialValue: _letter,
+                  decoration: const InputDecoration(labelText: 'Paper'),
+                  items: const [
+                    DropdownMenuItem(value: false, child: Text('A4')),
+                    DropdownMenuItem(value: true, child: Text('Letter'))
+                  ],
+                  onChanged: (value) {
+                    if (value != null) _update(() => _letter = value);
+                  },
+                )),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: DropdownButtonFormField<int>(
+                  initialValue: _grid,
+                  decoration: const InputDecoration(labelText: 'Sheet grid'),
+                  items: [
+                    for (var index = 0; index < _grids.length; index++)
+                      DropdownMenuItem(
+                          value: index,
+                          child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) _update(() => _grid = value);
+                  },
+                )),
+              ]),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Cut guides'),
+                value: _cutGuides,
+                onChanged: (value) => _update(() => _cutGuides = value),
+              ),
+            ],
           ),
           SizedBox(
               width: double.infinity,
@@ -610,17 +681,19 @@ class _StudioScreenState extends State<StudioScreen> {
         Text(_stickerCaption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: colors.ink, fontSize: 12)),
+            style: TextStyle(color: colors.ink, fontSize: 12, fontFamily: _font.family)),
         if (_showName)
           Text(item.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   color: colors.ink,
-                  fontWeight: FontWeight.w700,
+                  fontFamily: _font.family,
+                  fontWeight: _font == _StickerFont.standard ? FontWeight.w700 : null,
                   fontSize: 16)),
         if (_showTag)
-          Text(item.qrSlug, style: TextStyle(color: colors.ink, fontSize: 11)),
+          Text(item.qrSlug, style: TextStyle(
+              color: colors.ink, fontSize: 11, fontFamily: _font.family)),
       ],
     );
     final qr = RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 96);

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silent_ping/i18n/app_localizations.dart';
 import 'package:silent_ping/screens/studio_screen.dart';
 import 'package:silent_ping/state/silent_ping_store.dart';
+import 'package:silent_ping/theme/app_palette.dart';
 import 'package:silent_ping/widgets/recovery_qr.dart';
 
 class _PrintingCapture extends PrintingPlatform {
@@ -36,8 +37,19 @@ class _PrintingCapture extends PrintingPlatform {
 }
 
 void main() {
+  String hex(Color color) =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+  void useTallViewport(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(500, 1100);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   testWidgets('legacy default follows the app and custom colors can be reset',
       (tester) async {
+    useTallViewport(tester);
     const key = 'silent_ping_sticker_design';
     SharedPreferences.setMockInitialValues({
       key: jsonEncode({'background': '#FAF7EF', 'accent': '#9C762F'}),
@@ -54,23 +66,31 @@ void main() {
 
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#F9FDFD');
-    expect(tester.widget<TextField>(accent).controller!.text, '#125963');
+    expect(background, findsNothing);
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
+    expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
 
     await tester.enterText(background, '#234567');
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#234567');
-    await tester.tap(find.text('App colors'));
+    await tester.tap(find.text('More options'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#F9FDFD');
-    expect(tester.widget<TextField>(accent).controller!.text, '#125963');
+    expect(tester.widget<TextField>(background).controller!.text, '#234567');
+    await tester.tap(find.text('Custom colors'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App colors').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
+    expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
   });
 
   testWidgets('custom sticker preserves the recovery link and exports to PDF',
       (tester) async {
+    useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final original = PrintingPlatform.instance;
     final capture = _PrintingCapture();
@@ -85,10 +105,22 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Deep teal'));
+    await tester.tap(find.text('App colors'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deep teal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sans serif'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Serif').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Sticker text'),
         'If found, please scan');
-    await tester.tap(find.text('Stacked'));
+    await tester.tap(find.text('Side by side'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stacked').last);
+    await tester.pumpAndSettle();
 
     final scrollable = find.byType(Scrollable).first;
     final preview = find.byType(RecoveryQr);
@@ -97,6 +129,9 @@ void main() {
     expect(tester.widget<RecoveryQr>(preview).data,
         store.itemQr(store.items.first.qrSlug));
     expect(find.text('If found, please scan'), findsNWidgets(2));
+    expect(find.byWidgetPredicate((widget) => widget is Text &&
+        widget.data == 'If found, please scan' &&
+        widget.style?.fontFamily == 'Noto Serif'), findsOneWidget);
 
     final export = find.widgetWithText(FilledButton, 'Export PDF');
     await tester.scrollUntilVisible(export, 250, scrollable: scrollable);

@@ -36,7 +36,15 @@ flutter:
     - assets/fonts/NotoSansTelugu-OFL.txt
     - assets/fonts/NotoSansKannada-OFL.txt
     - assets/fonts/NotoSansMalayalam-OFL.txt
+    - assets/fonts/NotoSerif-OFL.txt
+    - assets/fonts/NotoSansMono-OFL.txt
   fonts:
+    - family: Noto Serif
+      fonts:
+        - asset: assets/fonts/NotoSerif.ttf
+    - family: Noto Sans Mono
+      fonts:
+        - asset: assets/fonts/NotoSansMono.ttf
     - family: Noto Sans Tamil
       fonts:
         - asset: assets/fonts/NotoSansTamil.ttf
