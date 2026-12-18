@@ -2,14 +2,17 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppPalette {
-  static const Color canvas = Color(0xFFF4E9DB);
-  static const Color surface = Color(0xFFFFF9F1);
+  static const Color canvas = Color(0xFFF2EDFF);
+  static const Color surface = Color(0xFFFFFAFF);
+  static const Color lightAccent = Color(0xFF4938B2);
+  static const Color nightSurface = Color(0xFF221C38);
+  static const Color nightAccent = Color(0xFFCEC0FF);
   static const Color ink = Color(0xFF17313C);
   static const Color deepTeal = Color(0xFF125963);
   static const Color deepSlate = Color(0xFF102B36);
   static const Color seafoam = Color(0xFFB2E6DC);
   static const Color mist = Color(0xFFE1F2F2);
-  static const Color outline = Color(0xFFCDB9A7);
+  static const Color outline = Color(0xFF9B8AAE);
   static const Color pine600 = deepTeal;
   static const Color mint400 = seafoam;
   static const Color subtleInk = Color(0xFF405B65);
@@ -41,27 +44,29 @@ class AppPalette {
   static ThemeData _theme(bool dark) {
     final scheme = dark
         ? const ColorScheme.dark(
-            primary: seafoam,
-            onPrimary: deepSlate,
-            secondary: seafoam,
-            onSecondary: deepSlate,
-            secondaryContainer: Color(0xFF254947),
-            onSecondaryContainer: Color(0xFFE1F2F2),
-            surface: Color(0xFF28211E),
-            onSurface: Color(0xFFFFF3E7),
-            onSurfaceVariant: Color(0xFFD9C7BB),
-            outline: Color(0xFF9A8173),
+            primary: nightAccent,
+            onPrimary: Color(0xFF261754),
+            primaryContainer: Color(0xFF46376B),
+            onPrimaryContainer: Color(0xFFF0E7FF),
+            secondary: Color(0xFF92E1EB),
+            onSecondary: Color(0xFF102E37),
+            secondaryContainer: Color(0xFF254553),
+            onSecondaryContainer: Color(0xFFD1F5FF),
+            surface: nightSurface,
+            onSurface: Color(0xFFF9F2FF),
+            onSurfaceVariant: Color(0xFFD5C9E6),
+            outline: Color(0xFF9181AB),
           )
         : const ColorScheme.light(
-            primary: pine600,
-            primaryContainer: backdropEnd,
-            onPrimaryContainer: ink,
-            secondary: deepTeal,
-            secondaryContainer: mist,
-            onSecondaryContainer: ink,
+            primary: lightAccent,
+            primaryContainer: Color(0xFFE6DEFF),
+            onPrimaryContainer: Color(0xFF2B1A72),
+            secondary: Color(0xFF962E69),
+            secondaryContainer: Color(0xFFFAD9ED),
+            onSecondaryContainer: Color(0xFF5B1942),
             surface: surface,
-            onSurface: ink,
-            onSurfaceVariant: subtleInk,
+            onSurface: Color(0xFF251B39),
+            onSurfaceVariant: Color(0xFF5B4D70),
             outline: outline,
           );
     final fieldBorder = OutlineInputBorder(
@@ -70,7 +75,7 @@ class AppPalette {
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: dark ? const Color(0xFF1C1715) : canvas,
+      scaffoldBackgroundColor: dark ? const Color(0xFF181326) : canvas,
       fontFamilyFallback: const [
         'Noto Sans Tamil',
         'Noto Sans Telugu',
@@ -100,26 +105,44 @@ class AppPalette {
 class FloralBackdrop extends StatelessWidget {
   const FloralBackdrop({super.key, required this.child});
 
+  // Map the sepia artwork to a cool, mode-specific tonal range.
+  static const _nightTones = ColorFilter.matrix(<double>[
+    0.12, 0.36, 0.04, 0, 14,
+    0.10, 0.30, 0.04, 0, 10,
+    0.17, 0.50, 0.06, 0, 30,
+    0, 0, 0, 1, 0,
+  ]);
+  static const _dayTones = ColorFilter.matrix(<double>[
+    0.10, 0.30, 0.04, 0, 139,
+    0.11, 0.33, 0.04, 0, 131,
+    0.06, 0.18, 0.02, 0, 184,
+    0, 0, 0, 1, 0,
+  ]);
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/images/sepia-florals.jpg',
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
+        ColorFiltered(
+          colorFilter: dark ? _nightTones : _dayTones,
+          child: Image.asset(
+            'assets/images/sepia-florals.jpg',
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+          ),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: Theme.of(context).brightness == Brightness.dark
-                  ? const [Color(0xEA1C1715), Color(0xBE241916)]
-                  : const [Color(0xE6FFF9F1), Color(0xBAF4E9DB)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? const [Color(0x88141027), Color(0x25242349)]
+                  : const [Color(0xD1F2F0FF), Color(0x99FFDDEF)],
             ),
           ),
         ),

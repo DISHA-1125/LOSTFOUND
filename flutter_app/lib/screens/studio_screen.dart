@@ -38,7 +38,7 @@ class _StudioScreenState extends State<StudioScreen> {
   static const _appColors = (
     name: 'App colors',
     background: AppPalette.surface,
-    accent: AppPalette.deepTeal,
+    accent: AppPalette.lightAccent,
   );
   static const _presets = [
     _appColors,
@@ -50,8 +50,8 @@ class _StudioScreenState extends State<StudioScreen> {
     (name: 'Mist', background: AppPalette.mist, accent: AppPalette.deepTeal),
     (
       name: 'Night glass',
-      background: Color(0xFF28211E),
-      accent: AppPalette.seafoam,
+      background: AppPalette.nightSurface,
+      accent: AppPalette.nightAccent,
     ),
     (
       name: 'Sepia',
@@ -62,10 +62,12 @@ class _StudioScreenState extends State<StudioScreen> {
   ];
   static const _grids = [(2, 4), (3, 6), (4, 8)];
   static const _swatches = <(String, Color)>[
-    ('Ivory', AppPalette.surface),
+    ('Porcelain', AppPalette.surface),
     ('Sand', AppPalette.backdropEnd),
     ('Copper', AppPalette.copper800),
-    ('Espresso', Color(0xFF28211E)),
+    ('Midnight', AppPalette.nightSurface),
+    ('Iris', AppPalette.lightAccent),
+    ('Lavender', AppPalette.nightAccent),
     ('Teal', AppPalette.deepTeal),
     ('Seafoam', AppPalette.seafoam),
     ('Mist', AppPalette.mist),

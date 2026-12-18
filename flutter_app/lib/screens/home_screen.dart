@@ -98,7 +98,9 @@ class HomeScreen extends StatelessWidget {
                     ),
                     _StatusPill(status: item.status, l10n: l10n),
                     const SizedBox(width: 6),
-                    const AppVectorIcon.chevronRight(size: 16),
+                    AppVectorIcon.chevronRight(
+                      size: 16, color: scheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),

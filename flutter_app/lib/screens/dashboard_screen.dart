@@ -78,10 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               width: double.infinity,
               height: 46,
               child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppPalette.pine600,
-                  foregroundColor: Colors.white,
-                ),
                 onPressed: () {
                   if (nameCtrl.text.trim().isEmpty) return;
                   widget.store.addItem(
