@@ -23,6 +23,8 @@ class _HubScreenState extends State<HubScreen> {
     final verified = widget.store.pings.where((p) => p.isResolved).length;
 
     return ListView(
+      key: const PageStorageKey<String>('hub-scroll'),
+      primary: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         Text(

@@ -23,6 +23,8 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      key: const PageStorageKey<String>('home-scroll'),
+      primary: false,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
       children: [
         GlassCard(

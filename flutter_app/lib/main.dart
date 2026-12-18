@@ -158,7 +158,14 @@ class _MobileShell extends StatefulWidget {
 }
 
 class _MobileShellState extends State<_MobileShell> {
+  static const _scanTab = 3;
   late int _tab = widget.initialTab;
+
+  void _selectTab(int index) {
+    if (index == _tab) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = index);
+  }
 
   Future<void> _openSlug(String slug) async {
     await Navigator.of(context)
@@ -196,7 +203,7 @@ class _MobileShellState extends State<_MobileShell> {
                 title: Text(item.label),
                 trailing: const AppVectorIcon.chevronRight(size: 18),
                 onTap: () {
-                  setState(() => _tab = item.idx);
+                  _selectTab(item.idx);
                   Navigator.pop(ctx);
                 },
               ),
@@ -223,12 +230,12 @@ class _MobileShellState extends State<_MobileShell> {
     final l10n = AppLocalizations(widget.store.locale);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 240);
+        : const Duration(milliseconds: 220);
     final screens = [
       HomeScreen(
         store: widget.store,
         l10n: l10n,
-        onNavigateTab: (idx) => setState(() => _tab = idx),
+        onNavigateTab: _selectTab,
         onOpenSlug: _openSlug,
       ),
       DashboardScreen(store: widget.store, l10n: l10n, onOpenSlug: _openSlug),
@@ -247,7 +254,7 @@ class _MobileShellState extends State<_MobileShell> {
         leading: _tab != 0
             ? IconButton(
                 tooltip: l10n.tr('back_home'),
-                onPressed: () => setState(() => _tab = 0),
+                onPressed: () => _selectTab(0),
                 icon: const AppVectorIcon.chevronLeft(
                     size: 18, color: AppPalette.deepSlate),
               )
@@ -297,9 +304,20 @@ class _MobileShellState extends State<_MobileShell> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: AnimatedSwitcher(
+                // Detach the camera as soon as the Scan screen is left.
+                key: ValueKey(_tab == _scanTab),
                 duration: duration,
-                layoutBuilder: (current, previous) =>
-                    current ?? const SizedBox.shrink(),
+                reverseDuration: duration * 0.7,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeIn,
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final outgoing in previous)
+                      IgnorePointer(child: ExcludeSemantics(child: outgoing)),
+                    if (current != null) current,
+                  ],
+                ),
                 transitionBuilder: _panelTransition,
                 child: KeyedSubtree(key: ValueKey(_tab), child: screens[_tab]),
               ),
@@ -307,52 +325,49 @@ class _MobileShellState extends State<_MobileShell> {
           ),
         ],
       ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         child: Align(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-              borderRadius: 26,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _NavBtn(
-                    customIcon: AppVectorIcon.home(
-                      size: 20,
-                      color: _tab == 0
-                          ? AppPalette.deepTeal
-                          : AppPalette.subtleInk,
-                    ),
+              padding: EdgeInsets.zero,
+              borderRadius: 24,
+              child: NavigationBar(
+                height: 64,
+                animationDuration: duration,
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                indicatorColor: AppPalette.mist,
+                selectedIndex: _tab,
+                onDestinationSelected: _selectTab,
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home_rounded),
                     label: l10n.tr('nav_home'),
-                    active: _tab == 0,
-                    onTap: () => setState(() => _tab = 0),
                   ),
-                  _NavBtn(
-                    icon: Icons.inventory_2_outlined,
+                  NavigationDestination(
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    selectedIcon: const Icon(Icons.inventory_2),
                     label: l10n.tr('nav_items'),
-                    active: _tab == 1,
-                    onTap: () => setState(() => _tab = 1),
                   ),
-                  _NavBtn(
-                    icon: Icons.print_outlined,
+                  NavigationDestination(
+                    icon: const Icon(Icons.print_outlined),
+                    selectedIcon: const Icon(Icons.print),
                     label: l10n.tr('nav_studio'),
-                    active: _tab == 2,
-                    onTap: () => setState(() => _tab = 2),
                   ),
-                  _NavBtn(
-                    icon: Icons.qr_code_scanner,
+                  NavigationDestination(
+                    icon: const Icon(Icons.qr_code_scanner),
                     label: l10n.tr('nav_scan'),
-                    active: _tab == 3,
-                    onTap: () => setState(() => _tab = 3),
                   ),
-                  _NavBtn(
-                    icon: Icons.storefront_outlined,
+                  NavigationDestination(
+                    icon: const Icon(Icons.storefront_outlined),
+                    selectedIcon: const Icon(Icons.storefront),
                     label: l10n.tr('nav_hub'),
-                    active: _tab == 4,
-                    onTap: () => setState(() => _tab = 4),
                   ),
                 ],
               ),
@@ -361,59 +376,6 @@ class _MobileShellState extends State<_MobileShell> {
         ),
       ),
     );
-  }
-}
-
-class _NavBtn extends StatelessWidget {
-  const _NavBtn({
-    this.icon,
-    this.customIcon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final IconData? icon;
-  final Widget? customIcon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? AppPalette.deepTeal : AppPalette.subtleInk;
-    return Expanded(
-        child: Semantics(
-      button: true,
-      selected: active,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(minHeight: 48),
-          decoration: BoxDecoration(
-            color: active ? AppPalette.mist : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              customIcon ?? Icon(icon, size: 20, color: color),
-              const SizedBox(height: 2),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: color)),
-            ],
-          ),
-        ),
-      ),
-    ));
   }
 }
 

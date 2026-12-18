@@ -320,6 +320,8 @@ class _StudioScreenState extends State<StudioScreen> {
         _parseColor(_accentHex.text) != null;
 
     return ListView(
+      key: const PageStorageKey<String>('stickers-scroll'),
+      primary: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         GlassCard(

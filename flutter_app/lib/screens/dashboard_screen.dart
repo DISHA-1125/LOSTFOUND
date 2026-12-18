@@ -191,6 +191,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             .toList();
 
     return ListView(
+      key: const PageStorageKey<String>('items-scroll'),
+      primary: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         Row(
