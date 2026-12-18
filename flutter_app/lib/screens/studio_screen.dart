@@ -95,7 +95,6 @@ class _StudioScreenState extends State<StudioScreen> {
   ];
 
   final _caption = TextEditingController();
-  final _moreOptions = ExpansibleController();
   final _backgroundHex =
       TextEditingController(text: _asHex(_appColors.background));
   final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
@@ -209,7 +208,6 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
-    _moreOptions.dispose();
     _caption.dispose();
     _backgroundHex.dispose();
     _accentHex.dispose();
@@ -413,221 +411,201 @@ class _StudioScreenState extends State<StudioScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         GlassCard(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Sticker studio',
-              style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            key: ValueKey(selected?.id),
-            initialValue: selected?.id ?? '',
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Items to print'),
-            items: [
-              const DropdownMenuItem(value: '', child: Text('All items')),
-              for (final item in items)
-                DropdownMenuItem(
-                    value: item.id,
-                    child: Text(item.name, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (id) => _update(() => _itemId = id),
-          ),
-          if (preview != null) ...[
-            const SizedBox(height: 14),
-            Text('Live preview', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 390),
-                child: _stickerPreview(preview),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 14),
-            const Text('Create an item to preview its sticker.'),
-          ],
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            key: ValueKey(presetIndex),
-            initialValue: presetIndex,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Color palette'),
-            items: [
-              for (var index = 0; index < _presets.length; index++)
-                DropdownMenuItem(
-                  value: index,
-                  child: Text(_presets[index].name),
-                ),
-              const DropdownMenuItem(value: -1, child: Text('Custom colors')),
-            ],
-            onChanged: (value) {
-              if (value == null) return;
-              if (value == -1) {
-                _moreOptions.expand();
-                return;
-              }
-              final preset = _presets[value];
-              _update(() {
-                _backgroundHex.text = _asHex(preset.background);
-                _accentHex.text = _asHex(preset.accent);
-              });
-            },
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<_StickerFont>(
-            initialValue: _font,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Font'),
-            items: [
-              for (final font in _StickerFont.values)
-                DropdownMenuItem(
-                  value: font,
-                  child: Text(font.label, style: TextStyle(fontFamily: font.family)),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) _update(() => _font = value);
-            },
-          ),
-          ExpansionTile(
-            controller: _moreOptions,
-            tilePadding: EdgeInsets.zero,
-            title: const Text('More options'),
-            children: [
-              Row(children: [
-                Expanded(child: _colorField(_backgroundHex, 'Background')),
-                const SizedBox(width: 12),
-                Expanded(child: _colorField(_accentHex, 'Accent')),
-              ]),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<_StickerDecoration>(
-                initialValue: _decoration,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Border style'),
-                items: [
-                  for (final decoration in _StickerDecoration.values)
-                    DropdownMenuItem(
-                      value: decoration,
-                      child: Text(decoration.label),
+          child: preview == null
+              ? const Text('Add an item in My Items to make a QR sticker.')
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(selected?.id),
+                      initialValue: selected?.id ?? '',
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Items to print'),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('All items')),
+                        for (final item in items)
+                          DropdownMenuItem(
+                              value: item.id,
+                              child: Text(item.name, overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (id) => _update(() => _itemId = id),
                     ),
-                ],
-                onChanged: (value) {
-                  if (value != null) _update(() => _decoration = value);
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<bool>(
-                initialValue: _stacked,
-                decoration: const InputDecoration(labelText: 'Layout'),
-                items: const [
-                  DropdownMenuItem(value: false, child: Text('Side by side')),
-                  DropdownMenuItem(value: true, child: Text('Stacked')),
-                ],
-                onChanged: (value) {
-                  if (value != null) _update(() => _stacked = value);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _caption,
-                maxLength: 48,
-                onChanged: (_) => _update(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Sticker text',
-                  hintText: widget.l10n.tr('scan_if_found'),
-                ),
-              ),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                FilterChip(
-                  label: const Text('Rounded corners'),
-                  selected: _roundCorners,
-                  onSelected: (value) => _update(() => _roundCorners = value),
-                ),
-                FilterChip(
-                  label: const Text('Item name'),
-                  selected: _showName,
-                  onSelected: (value) => _update(() => _showName = value),
-                ),
-                FilterChip(
-                  label: const Text('Tag ID'),
-                  selected: _showTag,
-                  onSelected: (value) => _update(() => _showTag = value),
-                ),
-              ]),
-            ],
-          ),
-        ])),
-        const SizedBox(height: 14),
-        if (preview != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(
-                    text: widget.store.itemQr(preview.qrSlug)));
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(widget.l10n.tr('item_link_copied'))));
-              },
-              icon: const Icon(Icons.link, size: 18),
-              label: Text(widget.l10n.tr('copy_item_link')),
-            ),
-          ),
-        const SizedBox(height: 14),
-        GlassCard(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('Print settings'),
-            children: [
-              Row(children: [
-                Expanded(
-                    child: DropdownButtonFormField<bool>(
-                  initialValue: _letter,
-                  decoration: const InputDecoration(labelText: 'Paper'),
-                  items: const [
-                    DropdownMenuItem(value: false, child: Text('A4')),
-                    DropdownMenuItem(value: true, child: Text('Letter'))
+                    const SizedBox(height: 16),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 390),
+                        child: _stickerPreview(preview),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: canExport && !_exporting
+                          ? () => _exportPdf(selected == null ? items : [selected])
+                          : null,
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: Text(widget.l10n.tr('export_pdf')),
+                    ),
+                    ExpansionTile(
+                      leading: const Icon(Icons.tune),
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Customize'),
+                      children: [
+                        DropdownButtonFormField<int>(
+                          key: ValueKey(presetIndex),
+                          initialValue: presetIndex,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Color palette'),
+                          items: [
+                            for (var index = 0; index < _presets.length; index++)
+                              DropdownMenuItem(
+                                value: index,
+                                child: Text(_presets[index].name),
+                              ),
+                            const DropdownMenuItem(value: -1, enabled: false, child: Text('Custom colors')),
+                          ],
+                          onChanged: (value) {
+                            if (value == null || value == -1) return;
+                            final preset = _presets[value];
+                            _update(() {
+                              _backgroundHex.text = _asHex(preset.background);
+                              _accentHex.text = _asHex(preset.accent);
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<_StickerFont>(
+                          initialValue: _font,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Font'),
+                          items: [
+                            for (final font in _StickerFont.values)
+                              DropdownMenuItem(
+                                value: font,
+                                child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) _update(() => _font = value);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          Expanded(child: _colorField(_backgroundHex, 'Background')),
+                          const SizedBox(width: 12),
+                          Expanded(child: _colorField(_accentHex, 'Accent')),
+                        ]),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<_StickerDecoration>(
+                          initialValue: _decoration,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Border style'),
+                          items: [
+                            for (final decoration in _StickerDecoration.values)
+                              DropdownMenuItem(
+                                value: decoration,
+                                child: Text(decoration.label),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) _update(() => _decoration = value);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<bool>(
+                          initialValue: _stacked,
+                          decoration: const InputDecoration(labelText: 'Layout'),
+                          items: const [
+                            DropdownMenuItem(value: false, child: Text('Side by side')),
+                            DropdownMenuItem(value: true, child: Text('Stacked')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) _update(() => _stacked = value);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _caption,
+                          maxLength: 48,
+                          onChanged: (_) => _update(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Sticker text',
+                            hintText: widget.l10n.tr('scan_if_found'),
+                          ),
+                        ),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          FilterChip(
+                            label: const Text('Rounded corners'),
+                            selected: _roundCorners,
+                            onSelected: (value) => _update(() => _roundCorners = value),
+                          ),
+                          FilterChip(
+                            label: const Text('Item name'),
+                            selected: _showName,
+                            onSelected: (value) => _update(() => _showName = value),
+                          ),
+                          FilterChip(
+                            label: const Text('Tag ID'),
+                            selected: _showTag,
+                            onSelected: (value) => _update(() => _showTag = value),
+                          ),
+                        ]),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(
+                                text: widget.store.itemQr(preview.qrSlug)));
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(widget.l10n.tr('item_link_copied'))));
+                          },
+                          icon: const Icon(Icons.link, size: 18),
+                          label: Text(widget.l10n.tr('copy_item_link')),
+                        ),
+                      ],
+                    ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Print settings'),
+                      children: [
+                        Row(children: [
+                          Expanded(
+                              child: DropdownButtonFormField<bool>(
+                            initialValue: _letter,
+                            decoration: const InputDecoration(labelText: 'Paper'),
+                            items: const [
+                              DropdownMenuItem(value: false, child: Text('A4')),
+                              DropdownMenuItem(value: true, child: Text('Letter'))
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _letter = value);
+                            },
+                          )),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: DropdownButtonFormField<int>(
+                            initialValue: _grid,
+                            decoration: const InputDecoration(labelText: 'Sheet grid'),
+                            items: [
+                              for (var index = 0; index < _grids.length; index++)
+                                DropdownMenuItem(
+                                    value: index,
+                                    child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _grid = value);
+                            },
+                          )),
+                        ]),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Cut guides'),
+                          value: _cutGuides,
+                          onChanged: (value) => _update(() => _cutGuides = value),
+                        ),
+                      ],
+                    ),
                   ],
-                  onChanged: (value) {
-                    if (value != null) _update(() => _letter = value);
-                  },
-                )),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: DropdownButtonFormField<int>(
-                  initialValue: _grid,
-                  decoration: const InputDecoration(labelText: 'Sheet grid'),
-                  items: [
-                    for (var index = 0; index < _grids.length; index++)
-                      DropdownMenuItem(
-                          value: index,
-                          child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) _update(() => _grid = value);
-                  },
-                )),
-              ]),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Cut guides'),
-                value: _cutGuides,
-                onChanged: (value) => _update(() => _cutGuides = value),
-              ),
-            ],
-          ),
-          SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: canExport && !_exporting
-                    ? () => _exportPdf(selected == null ? items : [selected])
-                    : null,
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: Text(widget.l10n.tr('export_pdf')),
-              )),
-        ])),
+                ),
+        ),
       ],
     );
   }

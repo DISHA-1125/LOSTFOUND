@@ -67,7 +67,7 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     expect(background, findsNothing);
-    await tester.tap(find.text('More options'));
+    await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
     expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More options'));
+    await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(background).controller!.text, '#234567');
     await tester.tap(find.text('Custom colors'));
@@ -105,6 +105,10 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    expect(find.text('Color palette'), findsNothing);
+    expect(find.text('Font'), findsNothing);
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('App colors'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deep teal').last);
@@ -112,8 +116,6 @@ void main() {
     await tester.tap(find.text('Sans serif'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Serif').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('More options'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Sticker text'),
         'If found, please scan');
