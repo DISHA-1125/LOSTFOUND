@@ -78,7 +78,7 @@ class AppPalette {
         onSurfaceVariant: subtleInk,
         outline: outline,
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: surface,
         border: fieldBorder,
