@@ -26,7 +26,24 @@ function ownerSignedIn(request, key) {
 }
 
 function signInPage(message = '', status = 200) {
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Silent Ping sign in</title><style>html{font:16px system-ui;background:#edf5f7;color:#17313c}main{max-width:25rem;margin:12vh auto;background:#f9fdfd;border:1px solid #b9d0d5;border-top:4px solid #b2e6dc;padding:1.5rem;border-radius:1rem}input,button{box-sizing:border-box;display:block;width:100%;padding:.8rem;margin-top:.75rem;font:inherit}button{background:#125963;color:white;border:0;border-radius:.5rem}</style><main><h1>Silent Ping</h1><form method="post" action="/owner/login"><label>Owner access key<input required type="password" autocomplete="current-password" name="key" maxlength="128"></label><button>Sign in</button></form><p role="status">${message}</p></main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
+  return new Response(`<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Silent Ping</title>
+<style>
+  :root{font:16px system-ui;color:#29242b;background:#f5eadb;color-scheme:light dark}
+  body{box-sizing:border-box;display:grid;place-items:center;min-height:100svh;margin:0;padding:1.25rem;background:linear-gradient(135deg,#dff4eb,#f5eadb,#efd5e4)}
+  main{box-sizing:border-box;width:min(100%,25rem);background:#fff8ec;border:1px solid #aa8d7b;padding:1.5rem;border-radius:1.25rem}
+  h1{margin:0} p{margin:.5rem 0 1.25rem} label{display:block;margin-top:1rem}
+  input,button{box-sizing:border-box;width:100%;min-height:48px;padding:.65rem .8rem;margin-top:.4rem;font:inherit;border:1px solid #aa8d7b;border-radius:.65rem}
+  button{margin-top:1.25rem;background:#15595c;color:white;border:0;font-weight:600;cursor:pointer}
+  :focus-visible{outline:3px solid #704561;outline-offset:3px} [role=alert]{margin:1rem 0 0;color:#872c35}
+  @media(prefers-color-scheme:dark){:root{color:#fff4e8;background:#23282f}body{background:linear-gradient(135deg,#163d40,#23282f,#4e263f)}main{background:#23282f}button{background:#9be2d6;color:#113631}:focus-visible{outline-color:#9be2d6}[role=alert]{color:#ffc3c6}}
+</style>
+<main><h1>Silent Ping</h1><p>Sign in to manage your items and stickers.</p>
+<form method="post" action="/owner/login">
+  <label>Username<input required type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="username" maxlength="64"></label>
+  <label>Password<input required type="password" autocomplete="current-password" name="password" maxlength="128"></label>
+  <button>Sign in</button>
+</form>${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
 }
 
 export default {
@@ -93,11 +110,14 @@ export class Workspace extends DurableObject {
     if (limit?.attempts >= 6) return signInPage('Too many attempts. Try again later.', 429);
     const body = await request.text();
     if (body.length > 1024) return json('Request too large', 413);
-    const supplied = new URLSearchParams(body).get('key');
-    if (!same(sign(key, supplied ?? ''), sign(key, key))) {
+    const form = new URLSearchParams(body);
+    const username = (this.env.SILENT_PING_OWNER_USERNAME ?? 'owner').trim().toLowerCase();
+    const suppliedUsername = (form.get('username') ?? '').trim().toLowerCase();
+    const passwordMatches = same(sign(key, form.get('password') ?? ''), sign(key, key));
+    if (!passwordMatches || suppliedUsername !== username) {
       this.sql.exec(`INSERT INTO failed_logins VALUES (?, 1, ?)
         ON CONFLICT(client) DO UPDATE SET attempts = attempts + 1`, client, now + 300000);
-      return signInPage('Access key is incorrect.', 401);
+      return signInPage('Check your username and password and try again.', 401);
     }
     this.sql.exec('DELETE FROM failed_logins WHERE client = ?', client);
     const expires = now + sessionLifetime * 1000;

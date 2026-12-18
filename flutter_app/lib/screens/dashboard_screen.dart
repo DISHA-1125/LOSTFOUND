@@ -16,11 +16,13 @@ class DashboardScreen extends StatefulWidget {
     required this.store,
     required this.l10n,
     required this.onOpenSlug,
+    this.addItemOnOpen = false,
   });
 
   final SilentPingStore store;
   final AppLocalizations l10n;
   final void Function(String slug) onOpenSlug;
+  final bool addItemOnOpen;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -29,6 +31,16 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   bool _showHandedOver = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.addItemOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showAddModal();
+      });
+    }
+  }
 
   void _showAddModal() {
     final nameCtrl = TextEditingController();

@@ -162,12 +162,17 @@ class _MobileShell extends StatefulWidget {
 
 class _MobileShellState extends State<_MobileShell> {
   static const _scanTab = 3;
+  static const _activityTab = 4;
   late int _tab = widget.initialTab;
+  bool _addItemOnOpen = false;
 
-  void _selectTab(int index) {
+  void _selectTab(int index, {bool addItem = false}) {
     if (index == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _tab = index);
+    setState(() {
+      _tab = index;
+      _addItemOnOpen = addItem;
+    });
   }
 
   Future<void> _openSlug(String slug) async {
@@ -190,28 +195,28 @@ class _MobileShellState extends State<_MobileShell> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.tr('quick_access'),
+              l10n.tr('settings'),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            ...[
-              (idx: 0, label: l10n.tr('nav_home')),
-              (idx: 1, label: l10n.tr('nav_items')),
-              (idx: 2, label: l10n.tr('nav_studio')),
-              (idx: 3, label: l10n.tr('nav_scan')),
-              (idx: 4, label: l10n.tr('nav_hub')),
-            ].map(
-              (item) => ListTile(
-                minTileHeight: 48,
-                title: Text(item.label),
-                trailing: const AppVectorIcon.chevronRight(size: 18),
-                onTap: () {
-                  _selectTab(item.idx);
-                  Navigator.pop(ctx);
-                },
-              ),
+            ListTile(
+              leading: const Icon(Icons.insights_outlined),
+              title: Text(l10n.tr('nav_hub')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                _selectTab(_activityTab);
+                Navigator.pop(ctx);
+              },
             ),
             const Divider(),
+            SwitchListTile(
+              title: Text(l10n.tr('offline_mode')),
+              value: !widget.store.isOnline,
+              onChanged: (_) {
+                widget.store.toggleOnline();
+                Navigator.pop(ctx);
+              },
+            ),
             SwitchListTile(
               title: Text(l10n.tr('large_text')),
               value: widget.store.largeText,
@@ -240,9 +245,15 @@ class _MobileShellState extends State<_MobileShell> {
         store: widget.store,
         l10n: l10n,
         onNavigateTab: _selectTab,
+        onAddItem: () => _selectTab(1, addItem: true),
         onOpenSlug: _openSlug,
       ),
-      DashboardScreen(store: widget.store, l10n: l10n, onOpenSlug: _openSlug),
+      DashboardScreen(
+        store: widget.store,
+        l10n: l10n,
+        onOpenSlug: _openSlug,
+        addItemOnOpen: _addItemOnOpen,
+      ),
       StudioScreen(store: widget.store, l10n: l10n),
       ScannerScreen(store: widget.store, l10n: l10n, onOpenSlug: _openSlug),
       HubScreen(store: widget.store, l10n: l10n),
@@ -262,31 +273,26 @@ class _MobileShellState extends State<_MobileShell> {
                 icon: AppVectorIcon.chevronLeft(size: 18, color: scheme.onSurface),
               )
             : IconButton(
-                tooltip: l10n.tr('quick_access'),
+                tooltip: l10n.tr('settings'),
                 onPressed: _openQuickMenu,
                 icon: AppVectorIcon.menu(size: 20, color: scheme.onSurface),
               ),
         title: Text(
-          l10n.tr('app_title'),
+          l10n.tr(['app_title', 'nav_items', 'nav_studio', 'nav_scan', 'nav_hub'][_tab]),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          IconButton(
-            tooltip: l10n.tr('offline_mode'),
-            onPressed: widget.store.toggleOnline,
-            icon: Icon(
-              widget.store.isOnline ? Icons.wifi : Icons.wifi_off,
-              color: widget.store.isOnline
-                  ? scheme.primary
-                  : AppPalette.warning(context),
-              size: 20,
+          if (!widget.store.isOnline)
+            IconButton(
+              tooltip: l10n.tr('offline_mode'),
+              onPressed: _openQuickMenu,
+              icon: Icon(Icons.wifi_off, color: AppPalette.warning(context)),
             ),
-          ),
           ThemeButton(store: widget.store),
           LanguageButton(store: widget.store),
           if (_tab != 0)
             IconButton(
-              tooltip: l10n.tr('quick_access'),
+              tooltip: l10n.tr('settings'),
               onPressed: _openQuickMenu,
               icon:
                   AppVectorIcon.menu(size: 20, color: scheme.onSurface),
@@ -336,7 +342,7 @@ class _MobileShellState extends State<_MobileShell> {
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 indicatorColor: scheme.secondaryContainer,
-                selectedIndex: _tab,
+                selectedIndex: _tab == _activityTab ? 0 : _tab,
                 onDestinationSelected: _selectTab,
                 destinations: [
                   NavigationDestination(
@@ -357,11 +363,6 @@ class _MobileShellState extends State<_MobileShell> {
                   NavigationDestination(
                     icon: const Icon(Icons.qr_code_scanner),
                     label: l10n.tr('nav_scan'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.storefront_outlined),
-                    selectedIcon: const Icon(Icons.storefront),
-                    label: l10n.tr('nav_hub'),
                   ),
                 ],
               ),

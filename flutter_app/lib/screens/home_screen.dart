@@ -12,17 +12,20 @@ class HomeScreen extends StatelessWidget {
     required this.store,
     required this.l10n,
     required this.onNavigateTab,
+    required this.onAddItem,
     required this.onOpenSlug,
   });
 
   final SilentPingStore store;
   final AppLocalizations l10n;
   final void Function(int tabIndex) onNavigateTab;
+  final VoidCallback onAddItem;
   final void Function(String slug) onOpenSlug;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hasItems = store.activeItems.isNotEmpty;
     return ListView(
       key: const PageStorageKey<String>('home-scroll'),
       primary: false,
@@ -33,7 +36,7 @@ class HomeScreen extends StatelessWidget {
           borderRadius: 22,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.tr('live_tags'),
+            Text(l10n.tr('home_get_started'),
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurface,
@@ -41,9 +44,9 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
-                onPressed: () => onNavigateTab(1),
+                onPressed: hasItems ? () => onNavigateTab(1) : onAddItem,
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: Text(l10n.tr('my_items')),
+                label: Text(l10n.tr(hasItems ? 'my_items' : 'home_add_item')),
               ),
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
@@ -52,12 +55,19 @@ class HomeScreen extends StatelessWidget {
                 ),
                 onPressed: () => onNavigateTab(2),
                 icon: const Icon(Icons.print_outlined, size: 18),
-                label: Text(l10n.tr('print_qr')),
+                label: Text(l10n.tr('home_make_sticker')),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => onNavigateTab(3),
+                icon: const Icon(Icons.qr_code_scanner, size: 18),
+                label: Text(l10n.tr('nav_scan')),
               ),
             ]),
           ]),
         ),
         const SizedBox(height: 22),
+        Text(l10n.tr('live_tags'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
         if (store.activeItems.isEmpty) Text(l10n.tr('empty_tags')),
         ...store.activeItems.map(
           (item) => Padding(
