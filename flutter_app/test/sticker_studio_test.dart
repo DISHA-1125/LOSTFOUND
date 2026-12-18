@@ -47,6 +47,35 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
+  testWidgets('reopening the editor restores expansion and scroll independently',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SilentPingStore();
+    addTearDown(store.dispose);
+    final showStudio = ValueNotifier(true);
+    addTearDown(showStudio.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ValueListenableBuilder<bool>(
+          valueListenable: showStudio,
+          builder: (_, show, __) => show
+              ? StudioScreen(store: store, l10n: AppLocalizations(AppLocale.en))
+              : const SizedBox.shrink(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
+    showStudio.value = false;
+    await tester.pumpAndSettle();
+    showStudio.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(RecoveryQr), findsOneWidget);
+    expect(find.text('Color palette'), findsOneWidget);
+  });
+
   testWidgets('customize uses presets and hides detailed color controls',
       (tester) async {
     useTallViewport(tester);

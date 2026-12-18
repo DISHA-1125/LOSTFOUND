@@ -392,7 +392,7 @@ class _StudioScreenState extends State<StudioScreen> {
         colors.background == preset.background && colors.accent == preset.accent);
 
     return ListView(
-      key: const PageStorageKey<String>('stickers-scroll'),
+      key: const PageStorageKey<String>('sticker-studio-scroll'),
       primary: false,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
@@ -435,6 +435,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         label: Text(widget.l10n.tr('export_pdf')),
                       ),
                       ExpansionTile(
+                        key: const PageStorageKey<String>('sticker-customize'),
                         leading: const Icon(Icons.tune),
                         tilePadding: EdgeInsets.zero,
                         title: const Text('Customize'),
@@ -491,6 +492,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         ],
                       ),
                       ExpansionTile(
+                        key: const PageStorageKey<String>('sticker-print-settings'),
                         tilePadding: EdgeInsets.zero,
                         title: const Text('Print settings'),
                         children: [
