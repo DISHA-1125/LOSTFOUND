@@ -41,28 +41,52 @@ class HomeScreen extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurface,
                     )),
-            const SizedBox(height: 14),
-            Wrap(spacing: 10, runSpacing: 8, children: [
-              FilledButton.icon(
-                onPressed: hasItems ? () => onNavigateTab(1) : onAddItem,
-                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: Text(l10n.tr(hasItems ? 'my_items' : 'home_add_item')),
+            for (final action in [
+              (
+                title: hasItems ? 'my_items' : 'home_add_item',
+                description: 'home_items_description',
+                icon: Icons.inventory_2_outlined,
+                color: scheme.primaryContainer,
+                ink: scheme.onPrimaryContainer,
+                onTap: hasItems ? () => onNavigateTab(1) : onAddItem,
               ),
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.tertiaryContainer,
-                  foregroundColor: scheme.onTertiaryContainer,
+              (
+                title: 'home_make_sticker',
+                description: 'home_stickers_description',
+                icon: Icons.print_outlined,
+                color: scheme.tertiaryContainer,
+                ink: scheme.onTertiaryContainer,
+                onTap: () => onNavigateTab(2),
+              ),
+              (
+                title: 'nav_scan',
+                description: 'home_scan_description',
+                icon: Icons.qr_code_scanner,
+                color: scheme.secondaryContainer,
+                ink: scheme.onSecondaryContainer,
+                onTap: () => onNavigateTab(3),
+              ),
+            ]) ...[
+              const SizedBox(height: 10),
+              Material(
+                color: action.color,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: Icon(action.icon),
+                  title: Text(l10n.tr(action.title)),
+                  subtitle: Text(l10n.tr(action.description)),
+                  trailing: const Icon(Icons.chevron_right),
+                  iconColor: action.ink,
+                  textColor: action.ink,
+                  onTap: action.onTap,
                 ),
-                onPressed: () => onNavigateTab(2),
-                icon: const Icon(Icons.print_outlined, size: 18),
-                label: Text(l10n.tr('home_make_sticker')),
               ),
-              OutlinedButton.icon(
-                onPressed: () => onNavigateTab(3),
-                icon: const Icon(Icons.qr_code_scanner, size: 18),
-                label: Text(l10n.tr('nav_scan')),
-              ),
-            ]),
+            ],
+            const SizedBox(height: 12),
+            Text(l10n.tr('home_pickup_description'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant)),
           ]),
         ),
         const SizedBox(height: 22),

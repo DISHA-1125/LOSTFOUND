@@ -72,7 +72,9 @@ export default {
     const account = ownerAccount(request, env.SILENT_PING_OWNER_KEY);
     if (url.pathname === '/owner/logout') {
       if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return json('Invalid origin', 403);
-      return new Response(null, { status: 303, headers: { ...headers, Location: '/owner/sign-in',
+      const inApp = request.headers.get('accept') === 'application/json';
+      return new Response(null, { status: inApp ? 204 : 303, headers: { ...headers,
+        ...(!inApp && { Location: '/owner/sign-in' }),
         'Set-Cookie': '__Host-silentping=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict' } });
     }
     if (url.pathname === '/owner/account') return account ? signInPage('', 200, 'account') : Response.redirect(new URL('/owner/sign-in', url), 303);

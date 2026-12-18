@@ -55,6 +55,13 @@ try {
   assert.equal(legacy.status, 303);
   const legacyState = await request('/api/state', {headers: {cookie: cookie(legacy)}});
   assert.equal(legacyState.headers.get('x-silentping-workspace'), 'primary');
+  const logout = await request('/owner/logout', {method: 'POST', headers: {
+    cookie: cookie(a), origin, accept: 'application/json',
+  }});
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.get('set-cookie'), /__Host-silentping=; Max-Age=0/);
+  const signedOut = await request('/api/state', {headers: {cookie: cookie(logout)}});
+  assert.equal(signedOut.status, 401);
 } catch (error) {
   console.error(error.name, error.message);
   process.exitCode = 1;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'i18n/app_localizations.dart';
@@ -166,6 +167,7 @@ class _MobileShellState extends State<_MobileShell> {
   static const _activityTab = 4;
   late int _tab = widget.initialTab;
   bool _addItemOnOpen = false;
+  bool _signingOut = false;
 
   void _selectTab(int index, {bool addItem = false}) {
     if (index == _tab) return;
@@ -181,6 +183,25 @@ class _MobileShellState extends State<_MobileShell> {
         .pushNamed<void>('/s/${Uri.encodeComponent(slug)}');
   }
 
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+    _signingOut = true;
+    try {
+      final response = await http.post(Uri.base.resolve('/owner/logout'),
+          headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 204 ||
+          !await launchUrl(Uri.base.resolve('/owner/sign-in'), webOnlyWindowName: '_self')) {
+        throw StateError('Sign-out did not finish');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      final label = AppLocalizations(widget.store.locale).tr('sign_out_failed');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label)));
+    } finally {
+      _signingOut = false;
+    }
+  }
+
   void _openQuickMenu() {
     final l10n = AppLocalizations(widget.store.locale);
     showModalBottomSheet<void>(
@@ -189,7 +210,7 @@ class _MobileShellState extends State<_MobileShell> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -212,10 +233,12 @@ class _MobileShellState extends State<_MobileShell> {
             const Divider(),
             if (widget.store.isOwnerWorkspace)
               ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Account'),
-                onTap: () => launchUrl(Uri.base.resolve('/owner/account'),
-                    webOnlyWindowName: '_self'),
+                leading: const Icon(Icons.logout),
+                title: Text(l10n.tr('sign_out')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _signOut();
+                },
               ),
             SwitchListTile(
               title: Text(l10n.tr('offline_mode')),
