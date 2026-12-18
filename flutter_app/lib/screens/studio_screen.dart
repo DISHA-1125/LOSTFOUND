@@ -14,14 +14,7 @@ import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
 import '../widgets/recovery_qr.dart';
 
-enum _StickerDecoration {
-  stripe('Top stripe'),
-  frame('Accent frame'),
-  plain('Plain');
-
-  const _StickerDecoration(this.label);
-  final String label;
-}
+enum _StickerDecoration { stripe, frame, plain }
 
 enum _StickerFont {
   standard('Sans serif'),
@@ -81,31 +74,13 @@ class _StudioScreenState extends State<StudioScreen> {
     (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
   static const _grids = [(2, 4), (3, 6), (4, 8)];
-  static const _swatches = <(String, Color)>[
-    ('Porcelain', AppPalette.surface),
-    ('Sand', AppPalette.backdropEnd),
-    ('Copper', AppPalette.copper800),
-    ('Midnight', AppPalette.nightSurface),
-    ('Plum', AppPalette.plum),
-    ('Peach', AppPalette.peach),
-    ('Teal', AppPalette.deepTeal),
-    ('Seafoam', AppPalette.seafoam),
-    ('Mist', AppPalette.mist),
-    ('Ink', AppPalette.ink),
-  ];
-
   final _caption = TextEditingController();
-  final _backgroundHex =
-      TextEditingController(text: _asHex(_appColors.background));
-  final _accentHex = TextEditingController(text: _asHex(_appColors.accent));
   late final _prefs = SharedPreferences.getInstance();
-  final _previewAnchor = GlobalKey();
-  bool? _editingBackground;
   Timer? _pendingSave;
   String? _previewUrl;
   Widget? _previewQr;
-  Color _lastBackground = _appColors.background;
-  Color _lastAccent = _appColors.accent;
+  Color _backgroundColor = _appColors.background;
+  Color _accentColor = _appColors.accent;
 
   String? _itemId;
   int _grid = 1;
@@ -134,8 +109,8 @@ class _StudioScreenState extends State<StudioScreen> {
       '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
   ({Color background, Color accent, Color ink}) get _colors {
-    final background = _lastBackground;
-    final accent = _lastAccent;
+    final background = _backgroundColor;
+    final accent = _accentColor;
     return (
       background: background,
       accent: accent,
@@ -178,10 +153,9 @@ class _StudioScreenState extends State<StudioScreen> {
           background == '#FAF7EF' &&
           accent == '#9C762F';
       if (design['useAppColors'] != true && !oldDefault) {
-        _backgroundHex.text = background ?? _backgroundHex.text;
-        _accentHex.text = accent ?? _accentHex.text;
+        _backgroundColor = _parseColor(background ?? '') ?? _appColors.background;
+        _accentColor = _parseColor(accent ?? '') ?? _appColors.accent;
       }
-      _rememberValidColors();
     } catch (_) {
       // The editor can start with its default design if local storage is unavailable.
     } finally {
@@ -190,10 +164,7 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   void _update(VoidCallback update) {
-    setState(() {
-      update();
-      _rememberValidColors();
-    });
+    setState(update);
     _pendingSave?.cancel();
     _pendingSave = Timer(const Duration(milliseconds: 300), _saveDesign);
   }
@@ -212,19 +183,14 @@ class _StudioScreenState extends State<StudioScreen> {
       'font': _font.name,
       'caption': _caption.text,
       'useAppColors':
-          _parseColor(_backgroundHex.text) == _appColors.background &&
-              _parseColor(_accentHex.text) == _appColors.accent,
+          _backgroundColor == _appColors.background &&
+              _accentColor == _appColors.accent,
       'background': _asHex(_colors.background),
       'accent': _asHex(_colors.accent),
     };
     unawaited(_prefs.then<void>((prefs) async {
       await prefs.setString(_preferenceKey, jsonEncode(design));
     }).catchError((Object _) {}));
-  }
-
-  void _rememberValidColors() {
-    _lastBackground = _parseColor(_backgroundHex.text) ?? _lastBackground;
-    _lastAccent = _parseColor(_accentHex.text) ?? _lastAccent;
   }
 
   @override
@@ -234,8 +200,6 @@ class _StudioScreenState extends State<StudioScreen> {
       _saveDesign();
     }
     _caption.dispose();
-    _backgroundHex.dispose();
-    _accentHex.dispose();
     super.dispose();
   }
 
@@ -426,9 +390,6 @@ class _StudioScreenState extends State<StudioScreen> {
     final colors = _colors;
     final presetIndex = _presets.indexWhere((preset) =>
         colors.background == preset.background && colors.accent == preset.accent);
-    final canExport = preview != null &&
-        _parseColor(_backgroundHex.text) != null &&
-        _parseColor(_accentHex.text) != null;
 
     return ListView(
       key: const PageStorageKey<String>('stickers-scroll'),
@@ -460,17 +421,14 @@ class _StudioScreenState extends State<StudioScreen> {
                       ),
                       const SizedBox(height: 16),
                       Center(
-                        key: _previewAnchor,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 390),
                           child: _stickerPreview(preview),
                         ),
                       ),
-                      if (_editingBackground case final background?)
-                        _inlineSwatches(background: background),
                       const SizedBox(height: 16),
                       FilledButton.icon(
-                        onPressed: canExport && !_exporting
+                        onPressed: !_exporting
                             ? () => _exportPdf(selected == null ? items : [selected])
                             : null,
                         icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
@@ -492,14 +450,15 @@ class _StudioScreenState extends State<StudioScreen> {
                                   value: index,
                                   child: Text(_presets[index].name),
                                 ),
-                              const DropdownMenuItem(value: -1, enabled: false, child: Text('Custom colors')),
+                              if (presetIndex == -1)
+                                const DropdownMenuItem(value: -1, enabled: false, child: Text('Saved colors')),
                             ],
                             onChanged: (value) {
                               if (value == null || value == -1) return;
                               final preset = _presets[value];
                               _update(() {
-                                _backgroundHex.text = _asHex(preset.background);
-                                _accentHex.text = _asHex(preset.accent);
+                                _backgroundColor = preset.background;
+                                _accentColor = preset.accent;
                               });
                             },
                           ),
@@ -520,40 +479,6 @@ class _StudioScreenState extends State<StudioScreen> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          Row(children: [
-                            Expanded(child: _colorField(background: true)),
-                            const SizedBox(width: 12),
-                            Expanded(child: _colorField(background: false)),
-                          ]),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<_StickerDecoration>(
-                            initialValue: _decoration,
-                            isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Border style'),
-                            items: [
-                              for (final decoration in _StickerDecoration.values)
-                                DropdownMenuItem(
-                                  value: decoration,
-                                  child: Text(decoration.label),
-                                ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) _update(() => _decoration = value);
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<bool>(
-                            initialValue: _stacked,
-                            decoration: const InputDecoration(labelText: 'Layout'),
-                            items: const [
-                              DropdownMenuItem(value: false, child: Text('Side by side')),
-                              DropdownMenuItem(value: true, child: Text('Stacked')),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) _update(() => _stacked = value);
-                            },
-                          ),
-                          const SizedBox(height: 12),
                           TextField(
                             controller: _caption,
                             maxLength: 48,
@@ -562,34 +487,6 @@ class _StudioScreenState extends State<StudioScreen> {
                               labelText: 'Sticker text',
                               hintText: widget.l10n.tr('scan_if_found'),
                             ),
-                          ),
-                          Wrap(spacing: 8, runSpacing: 8, children: [
-                            FilterChip(
-                              label: const Text('Rounded corners'),
-                              selected: _roundCorners,
-                              onSelected: (value) => _update(() => _roundCorners = value),
-                            ),
-                            FilterChip(
-                              label: const Text('Item name'),
-                              selected: _showName,
-                              onSelected: (value) => _update(() => _showName = value),
-                            ),
-                            FilterChip(
-                              label: const Text('Tag ID'),
-                              selected: _showTag,
-                              onSelected: (value) => _update(() => _showTag = value),
-                            ),
-                          ]),
-                          TextButton.icon(
-                            onPressed: () async {
-                              await Clipboard.setData(ClipboardData(
-                                  text: widget.store.itemQr(preview.qrSlug)));
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                  content: Text(widget.l10n.tr('item_link_copied'))));
-                            },
-                            icon: const Icon(Icons.link, size: 18),
-                            label: Text(widget.l10n.tr('copy_item_link')),
                           ),
                         ],
                       ),
@@ -632,107 +529,22 @@ class _StudioScreenState extends State<StudioScreen> {
                             value: _cutGuides,
                             onChanged: (value) => _update(() => _cutGuides = value),
                           ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(ClipboardData(
+                                  text: widget.store.itemQr(preview.qrSlug)));
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(widget.l10n.tr('item_link_copied'))));
+                            },
+                            icon: const Icon(Icons.link, size: 18),
+                            label: Text(widget.l10n.tr('copy_item_link')),
+                          ),
                         ],
                       ),
                   ],
                 ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _colorField({required bool background}) {
-    final controller = background ? _backgroundHex : _accentHex;
-    final label = background ? 'Background' : 'Accent';
-    final current = background ? _lastBackground : _lastAccent;
-    return TextField(
-      controller: controller,
-      maxLength: 7,
-      onChanged: (value) {
-        if (_parseColor(value) == null) {
-          setState(() {});
-        } else {
-          _update(() {});
-        }
-      },
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: '#112233',
-        counterText: '',
-        errorText: _parseColor(controller.text) == null ? 'Use #RRGGBB' : null,
-        prefixIcon: IconButton(
-          tooltip: 'Choose ${label.toLowerCase()} color',
-          icon: Icon(Icons.circle, size: 20, color: current),
-          onPressed: () => _showSwatches(background: background),
-        ),
-      ),
-    );
-  }
-
-  void _showSwatches({required bool background}) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _editingBackground = background);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final preview = _previewAnchor.currentContext;
-      if (mounted && preview != null) {
-        Scrollable.ensureVisible(preview, alignment: 0.05);
-      }
-    });
-  }
-
-  Widget _inlineSwatches({required bool background}) {
-    final selected = background ? _lastBackground : _lastAccent;
-    final controller = background ? _backgroundHex : _accentHex;
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(background ? 'Background color' : 'Accent color')),
-            TextButton(
-              onPressed: () => setState(() => _editingBackground = null),
-              child: const Text('Done'),
-            ),
-          ],
-        ),
-        if (!background && _decoration == _StickerDecoration.plain)
-          const Text('Choose a stripe or frame to show the accent.'),
-        Wrap(
-          children: [
-            for (final (name, swatch) in _swatches)
-              Semantics(
-                selected: selected == swatch,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () => _update(() => controller.text = _asHex(swatch)),
-                  child: Tooltip(
-                    message: name,
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: Center(
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: swatch,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: scheme.outline),
-                          ),
-                          child: selected == swatch
-                              ? Icon(Icons.check, size: 17,
-                                  color: swatch.computeLuminance() > 0.179
-                                      ? Colors.black
-                                      : Colors.white)
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
         ),
       ],
     );

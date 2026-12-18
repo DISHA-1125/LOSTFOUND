@@ -47,7 +47,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('legacy default follows the app and custom colors can be reset',
+  testWidgets('customize uses presets and hides detailed color controls',
       (tester) async {
     useTallViewport(tester);
     const key = 'silent_ping_sticker_design';
@@ -61,45 +61,25 @@ void main() {
         body: StudioScreen(store: store, l10n: AppLocalizations(AppLocale.en)),
       ),
     );
-    final background = find.widgetWithText(TextField, 'Background');
-    final accent = find.widgetWithText(TextField, 'Accent');
-
-    await tester.pumpWidget(app);
-    await tester.pumpAndSettle();
-    expect(background, findsNothing);
-    await tester.tap(find.text('Customize'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
-    expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
-
-    await tester.tap(find.byTooltip('Choose background color'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Peach'));
-    await tester.pump();
-    final peachPreview = find.byWidgetPredicate((widget) => widget is Container &&
-        widget.decoration is BoxDecoration &&
-        (widget.decoration as BoxDecoration).color == AppPalette.peach &&
-        (widget.decoration as BoxDecoration).borderRadius != null);
-    expect(peachPreview, findsOneWidget);
-    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.peach));
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(background, '#234567');
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#234567');
-    await tester.tap(find.text('Custom colors'));
+    expect(find.text('App colors'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Background'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Accent'), findsNothing);
+    expect(find.text('Border style'), findsNothing);
+    expect(find.text('Layout'), findsNothing);
+
+    await tester.tap(find.text('App colors'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('App colors').last);
+    await tester.tap(find.text('Deep teal').last);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.widget<TextField>(background).controller!.text, hex(AppPalette.surface));
-    expect(tester.widget<TextField>(accent).controller!.text, hex(AppPalette.lightAccent));
+    final preferences = await SharedPreferences.getInstance();
+    final saved = jsonDecode(preferences.getString(key)!) as Map<String, dynamic>;
+    expect(saved['background'], hex(AppPalette.deepTeal));
+    expect(saved['accent'], hex(AppPalette.seafoam));
   });
 
   testWidgets('custom sticker preserves the recovery link and exports to PDF',
@@ -133,10 +113,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Sticker text'),
         'If found, please scan');
-    await tester.tap(find.text('Side by side'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Stacked').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     final scrollable = find.byType(Scrollable).first;
     final preview = find.byType(RecoveryQr);
