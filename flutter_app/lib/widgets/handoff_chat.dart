@@ -88,9 +88,9 @@ class _HandoffChatState extends State<HandoffChat> {
     final theme = dark
         ? ThemeData.dark(useMaterial3: true).copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: AppPalette.champagne,
-              onPrimary: AppPalette.obsidian,
-              surface: AppPalette.obsidian,
+              primary: AppPalette.seafoam,
+              onPrimary: AppPalette.deepSlate,
+              surface: AppPalette.deepSlate,
               onSurface: AppPalette.surface,
             ),
             textTheme: Theme.of(context).textTheme.apply(
@@ -102,7 +102,7 @@ class _HandoffChatState extends State<HandoffChat> {
     return Theme(
       data: theme,
       child: Material(
-        color: dark ? AppPalette.obsidian : Colors.transparent,
+        color: dark ? AppPalette.deepSlate : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -157,7 +157,7 @@ class _HandoffChatState extends State<HandoffChat> {
                             horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: mine
-                              ? AppPalette.aubergine
+                              ? AppPalette.deepTeal
                               : dark
                                   ? AppPalette.ink
                                   : AppPalette.surface,

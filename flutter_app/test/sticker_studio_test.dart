@@ -54,8 +54,8 @@ void main() {
 
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#221929');
-    expect(tester.widget<TextField>(accent).controller!.text, '#D9B881');
+    expect(tester.widget<TextField>(background).controller!.text, '#F9FDFD');
+    expect(tester.widget<TextField>(accent).controller!.text, '#125963');
 
     await tester.enterText(background, '#234567');
     await tester.pumpAndSettle();
@@ -65,8 +65,8 @@ void main() {
     expect(tester.widget<TextField>(background).controller!.text, '#234567');
     await tester.tap(find.text('App colors'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(background).controller!.text, '#221929');
-    expect(tester.widget<TextField>(accent).controller!.text, '#D9B881');
+    expect(tester.widget<TextField>(background).controller!.text, '#F9FDFD');
+    expect(tester.widget<TextField>(accent).controller!.text, '#125963');
   });
 
   testWidgets('custom sticker preserves the recovery link and exports to PDF',
@@ -85,7 +85,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Aubergine'));
+    await tester.tap(find.text('Deep teal'));
     await tester.enterText(find.widgetWithText(TextField, 'Sticker text'),
         'If found, please scan');
     await tester.tap(find.text('Stacked'));

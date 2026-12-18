@@ -2,21 +2,21 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppPalette {
-  static const Color canvas = Color(0xFFE7E1EB);
-  static const Color surface = Color(0xFFF8F4EF);
-  static const Color ink = Color(0xFF251B30);
-  static const Color aubergine = Color(0xFF45294F);
-  static const Color obsidian = Color(0xFF221929);
-  static const Color champagne = Color(0xFFD9B881);
-  static const Color silk = Color(0xFFF0E2CE);
-  static const Color outline = Color(0xFFD1C3D4);
-  static const Color pine600 = aubergine;
-  static const Color mint400 = champagne;
-  static const Color subtleInk = Color(0xFF594961);
-  static const Color muted = Color(0xFF64566B);
+  static const Color canvas = Color(0xFFEDF5F7);
+  static const Color surface = Color(0xFFF9FDFD);
+  static const Color ink = Color(0xFF17313C);
+  static const Color deepTeal = Color(0xFF125963);
+  static const Color deepSlate = Color(0xFF102B36);
+  static const Color seafoam = Color(0xFFB2E6DC);
+  static const Color mist = Color(0xFFE1F2F2);
+  static const Color outline = Color(0xFFB9D0D5);
+  static const Color pine600 = deepTeal;
+  static const Color mint400 = seafoam;
+  static const Color subtleInk = Color(0xFF405B65);
+  static const Color muted = Color(0xFF4F6870);
 
   // Copper and amber
-  static const Color backdropEnd = Color(0xFFDCD0E2);
+  static const Color backdropEnd = Color(0xFFD5E9EE);
   static const Color copper800 = Color(0xFF782D31);
   static const Color copper600 = Color(0xFF922F36);
   static const Color copper500 = Color(0xFF9F3840);
@@ -25,7 +25,7 @@ class AppPalette {
   static const Color cream50 = Color(0xFFFFF1E5);
 
   // Scanner glass defaults
-  static const Color scannerDefaultTeal = Color(0xFF9E82A8);
+  static const Color scannerDefaultTeal = Color(0xFF479C98);
   static const double scannerDefaultOpacity = 0.15;
   static const double scannerDefaultBlur = 14.0;
   static const double scannerDefaultRadius = 23.0;
@@ -44,13 +44,17 @@ class AppPalette {
 
   static const _tabColors = [
     backdropEnd,
-    Color(0xFFE0D5E5),
+    Color(0xFFDDEAF3),
     silk,
-    Color(0xFFD9CDDF),
-    Color(0xFFE5D9DD),
+    Color(0xFFD6EDEE),
+    Color(0xFFE0EDF2),
   ];
 
   static ThemeData lightTheme() {
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: outline),
+    );
     return ThemeData(
       brightness: Brightness.light,
       scaffoldBackgroundColor: canvas,
@@ -64,13 +68,30 @@ class AppPalette {
         primary: pine600,
         primaryContainer: backdropEnd,
         onPrimaryContainer: ink,
-        secondary: copper500,
+        secondary: deepTeal,
         secondaryContainer: silk,
         onSecondaryContainer: ink,
         surface: surface,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: ink,
+        onSurfaceVariant: subtleInk,
+        outline: outline,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surface,
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
+        focusedBorder: fieldBorder.copyWith(
+          borderSide: const BorderSide(color: deepTeal, width: 2),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
       ),
       useMaterial3: true,
     );
@@ -85,7 +106,7 @@ class GlassCard extends StatelessWidget {
     this.borderRadius = 16,
     this.blur = 12,
     this.tintColor = Colors.white,
-    this.tintOpacity = 0.58,
+    this.tintOpacity = 0.82,
     this.borderColor = AppPalette.outline,
     this.borderOpacity = 0.88,
   });
@@ -113,7 +134,7 @@ class GlassCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [
                 tintColor.withValues(alpha: tintOpacity),
-                tintColor.withValues(alpha: tintOpacity * 0.35),
+                tintColor.withValues(alpha: tintOpacity * 0.55),
               ],
             ),
             borderRadius: BorderRadius.circular(borderRadius),

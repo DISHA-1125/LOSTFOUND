@@ -25,37 +25,27 @@ class HomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
       children: [
-        Container(
+        GlassCard(
           padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppPalette.obsidian, AppPalette.aubergine],
-            ),
-          ),
+          borderRadius: 22,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l10n.tr('live_tags'),
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      color: AppPalette.deepSlate,
                     )),
             const SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    backgroundColor: AppPalette.champagne,
-                    foregroundColor: AppPalette.ink),
                 onPressed: () => onNavigateTab(1),
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
                 label: Text(l10n.tr('my_items')),
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white70)),
+                    foregroundColor: AppPalette.deepTeal,
+                    side: const BorderSide(color: AppPalette.outline)),
                 onPressed: () => onNavigateTab(2),
                 icon: const Icon(Icons.print_outlined, size: 18),
                 label: Text(l10n.tr('print_qr')),
