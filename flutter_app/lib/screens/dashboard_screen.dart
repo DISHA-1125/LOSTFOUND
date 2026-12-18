@@ -235,6 +235,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         SizedBox(
           height: 82,
           child: ListView.separated(
+            key: const PageStorageKey<String>('item-carousel-scroll'),
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
