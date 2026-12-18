@@ -81,9 +81,8 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   bool isHandedOver(TrackedItem item) {
-    return item.status == ItemStatus.safe &&
-        (item.handedOver || pings.any((ping) =>
-            ping.itemId == item.id && ping.handoffCompleted));
+    return item.handedOver || (item.status == ItemStatus.safe && pings.any((ping) =>
+        ping.itemId == item.id && ping.handoffCompleted));
   }
 
   Iterable<TrackedItem> get activeItems =>
@@ -1048,6 +1047,9 @@ class SilentPingStore extends ChangeNotifier {
     for (final item in items) {
       if (item.id == ping.itemId) {
         item.status = ItemStatus.safe;
+        item.handedOver = true;
+        item.lastSeenPlace = '';
+        item.publicNote = '';
         if (item.escrowState == EscrowState.locked) {
           item.escrowState = EscrowState.released;
         }

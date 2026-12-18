@@ -155,6 +155,8 @@ test('two clients exchange live messages and verify a private, single-use code',
     assert.equal(verified.state.pings[0].pickupLandmark, null);
     assert.equal((await fetch(evidenceURL)).status, 404);
     assert.equal(verified.state.items[0].escrowState, 'released');
+    assert.equal(verified.state.items[0].handedOver, true);
+    assert.equal(verified.state.items[0].publicNote, '');
     assert.deepEqual(verified.state.messages, []);
     const afterHandoff = new DatabaseSync(databasePath);
     try {
@@ -172,13 +174,20 @@ test('two clients exchange live messages and verify a private, single-use code',
 
     const secondKey = 'cpid-abcdefgh23456789';
     await action({ ...submit, key: secondKey }, 409);
+    await action(submit, 409);
     const completedResponse = await fetch(stateURL);
     const reopened = await completedResponse.json();
     reopened.items[0].status = 'lost';
+    reopened.items[0].handedOver = false;
+    reopened.items.push({ ...reopened.items[0], id: 'second-bag', qrSlug: 'second-bag' });
     assert.equal((await fetch(stateURL, { method: 'PUT', headers: {
       ...json, 'if-match': completedResponse.headers.get('etag'),
     }, body: JSON.stringify(reopened) })).status, 200);
-    const second = await action({ ...submit, key: secondKey });
+    const afterUpdate = await (await fetch(stateURL)).json();
+    assert.equal(afterUpdate.items[0].status, 'safe');
+    assert.equal(afterUpdate.items[0].handedOver, true);
+    await action({ ...submit, key: secondKey }, 409);
+    const second = await action({ ...submit, slug: 'second-bag', key: secondKey });
     const secondVerify = { ...verify, pingId: second.pingId };
     const wrongSecond = second.otp === '111111' ? '222222' : '111111';
     for (let attempt = 1; attempt <= 5; attempt++) {
@@ -198,12 +207,12 @@ test('two clients exchange live messages and verify a private, single-use code',
     await action({ action: 'renew', pingId: second.pingId, key: 'wrong' }, 403);
     const renewed = await action({ action: 'renew', pingId: second.pingId, key: secondKey });
     assert.ok(renewed.expiresAt > Date.now());
-    const edited = await action({ action: 'edit-item-details', itemId: 'bag',
+    const edited = await action({ action: 'edit-item-details', itemId: 'second-bag',
       description: 'Blue canvas bag with a silver buckle', lastSeenPlace: 'Library entrance' });
-    assert.equal(edited.state.items[0].lastSeenPlace, 'Library entrance');
-    assert.equal(edited.state.items[0].publicNote, 'Blue canvas bag with a silver buckle');
+    assert.equal(edited.state.items[1].lastSeenPlace, 'Library entrance');
+    assert.equal(edited.state.items[1].publicNote, 'Blue canvas bag with a silver buckle');
     const refreshed = await (await fetch(stateURL)).json();
-    assert.equal(refreshed.items[0].lastSeenPlace, 'Library entrance');
+    assert.equal(refreshed.items[1].lastSeenPlace, 'Library entrance');
   } finally {
     streamSignal.abort();
     server.kill();

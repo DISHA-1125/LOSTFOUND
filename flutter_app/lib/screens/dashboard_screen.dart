@@ -260,10 +260,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   borderOpacity: isSel ? 0.65 : 0.2,
                   child: Row(
                     children: [
-                      RecoveryQr(
-                        data: widget.store.itemQr(it.qrSlug),
-                        size: 58,
-                      ),
+                      if (_showHandedOver)
+                        Icon(Icons.verified_outlined, color: scheme.primary)
+                      else
+                        RecoveryQr(data: widget.store.itemQr(it.qrSlug), size: 58),
                       const SizedBox(width: 10),
                       SizedBox(
                         width: 130,
@@ -282,7 +282,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                             Text(
-                              '/s/${it.qrSlug} · ${it.scanCount} scans',
+                              _showHandedOver ? widget.l10n.tr('handed_over')
+                                  : '/s/${it.qrSlug} · ${it.scanCount} scans',
                               style: TextStyle(
                                   fontSize: 10, color: scheme.onSurfaceVariant),
                             ),
@@ -308,100 +309,101 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               if (widget.store.isHandedOver(selected))
                 Text(widget.l10n.tr('handed_over'),
-                    style: Theme.of(context).textTheme.labelMedium),
-              const SizedBox(height: 4),
-              Text(
-                selected.publicNote,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-              if (selected.lastSeenPlace.isNotEmpty)
-                Text('${widget.l10n.tr('last_seen_place')} · ${selected.lastSeenPlace}'),
-              if (!widget.store.isHandedOver(selected))
-                TextButton.icon(
-                  onPressed: () => _editDetails(selected),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: Text(widget.l10n.tr('edit_item_details')),
+                    style: Theme.of(context).textTheme.labelMedium)
+              else ...[
+                const SizedBox(height: 4),
+                Text(
+                  selected.publicNote,
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => widget.onOpenSlug(selected.qrSlug),
-                      child: GlassCard(
-                        padding: EdgeInsets.symmetric(vertical: 11),
-                        borderRadius: 14,
-                        child: Center(
-                          child: Text(
-                            widget.l10n.tr('scan_view'),
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600),
+                if (selected.lastSeenPlace.isNotEmpty)
+                  Text('${widget.l10n.tr('last_seen_place')} · ${selected.lastSeenPlace}'),
+                  TextButton.icon(
+                    onPressed: () => _editDetails(selected),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: Text(widget.l10n.tr('edit_item_details')),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => widget.onOpenSlug(selected.qrSlug),
+                        child: GlassCard(
+                          padding: EdgeInsets.symmetric(vertical: 11),
+                          borderRadius: 14,
+                          child: Center(
+                            child: Text(
+                              widget.l10n.tr('scan_view'),
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => widget.store.toggleLostMode(
-                        selected,
-                        lost: selected.status == ItemStatus.safe,
-                      ),
-                      child: GlassCard(
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        borderRadius: 14,
-                        tintColor: selected.status == ItemStatus.safe
-                            ? AppPalette.copper500
-                            : AppPalette.mint400,
-                        tintOpacity: 0.42,
-                        borderColor: selected.status == ItemStatus.safe
-                            ? AppPalette.warning(context)
-                            : scheme.onSurfaceVariant,
-                        child: Center(
-                          child: Text(
-                            selected.status == ItemStatus.safe
-                                ? widget.l10n.tr('mark_lost')
-                                : widget.l10n.tr('mark_safe'),
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => widget.store.toggleLostMode(
+                          selected,
+                          lost: selected.status == ItemStatus.safe,
+                        ),
+                        child: GlassCard(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          borderRadius: 14,
+                          tintColor: selected.status == ItemStatus.safe
+                              ? AppPalette.copper500
+                              : AppPalette.mint400,
+                          tintOpacity: 0.42,
+                          borderColor: selected.status == ItemStatus.safe
+                              ? AppPalette.warning(context)
+                              : scheme.onSurfaceVariant,
+                          child: Center(
+                            child: Text(
+                              selected.status == ItemStatus.safe
+                                  ? widget.l10n.tr('mark_lost')
+                                  : widget.l10n.tr('mark_safe'),
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () => widget.store.rotateSlug(selected),
-                      icon: Icon(Icons.refresh,
-                          size: 15, color: scheme.onSurfaceVariant),
-                      label: Text(widget.l10n.tr('rotate_tag'),
-                          style: TextStyle(fontSize: 11)),
-                    ),
-                  ),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () => widget.store.deleteItem(selected.id),
-                      icon: Icon(Icons.delete_outline,
-                          size: 15, color: AppPalette.warning(context)),
-                      label: Text(
-                        widget.l10n.tr('delete'),
-                        style:
-                            TextStyle(fontSize: 11, color: AppPalette.warning(context)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () => widget.store.rotateSlug(selected),
+                        icon: Icon(Icons.refresh,
+                            size: 15, color: scheme.onSurfaceVariant),
+                        label: Text(widget.l10n.tr('rotate_tag'),
+                            style: TextStyle(fontSize: 11)),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () => widget.store.deleteItem(selected.id),
+                        icon: Icon(Icons.delete_outline,
+                            size: 15, color: AppPalette.warning(context)),
+                        label: Text(
+                          widget.l10n.tr('delete'),
+                          style:
+                              TextStyle(fontSize: 11, color: AppPalette.warning(context)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
-        if (activePing != null) ...[
+        if (activePing != null && !_showHandedOver) ...[
           const SizedBox(height: 14),
           GlassCard(
             child: Column(

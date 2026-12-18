@@ -53,9 +53,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     }
   }
 
-  const handedOver = (state, item) => item.status === 'safe' &&
-    state.pings.some(ping => ping.itemId === item.id && ping.isResolved &&
-      ping.hubStatus !== 'ABANDONED');
+  const handedOver = (state, item) => item.handedOver === true ||
+    (item.status === 'safe' && state.pings.some(ping => ping.itemId === item.id &&
+      ping.isResolved && ping.hubStatus !== 'ABANDONED'));
   const openReport = ping => !ping.isResolved && !ping.blocked;
   const reportDetails = {
     note: '', landmarkName: null, lat: null, lng: null, accuracyM: null,
@@ -122,7 +122,8 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       state = {
         locale: 'en', items: item ? [{
           id: item.id, qrSlug: item.qrSlug, name: item.name, category: item.category,
-          status: item.status, publicNote: item.publicNote, bountyLabel: item.bountyLabel,
+          status: item.status, publicNote: completed ? '' : item.publicNote,
+          bountyLabel: completed ? '' : item.bountyLabel,
           lastSeenPlace: completed ? '' : item.lastSeenPlace ?? '',
           escrowState: 'none', handedOver: completed,
           reportClaimed: !!claimed && !pings.some(openReport),
@@ -137,6 +138,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     const closed = new Set(state.pings.filter(ping => ping.isResolved).map(ping => ping.id));
     return {
       ...state,
+      items: state.items.map(item => ({ ...item, handedOver: handedOver(state, item) })),
       landmarks: [],
       offlineQueue: [],
       messages: state.messages.filter(message => !closed.has(message.pingId))
@@ -296,6 +298,13 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     if (Number(match[1]) !== revision) throw new RequestError(412, 'Workspace changed since it was loaded');
     const current = JSON.parse(raw);
     if (current != null) {
+      const previousItems = new Map(current.items.map(item => [item.id, item]));
+      next.items = next.items.map(item => {
+        const previous = previousItems.get(item.id);
+        return previous && handedOver(current, previous)
+          ? { ...previous, handedOver: true }
+          : { ...item, handedOver: false };
+      });
       const updates = new Map(next.pings.map(ping => [ping.id, ping]));
       const items = new Set(next.items.map(item => item.id));
       next.pings = current.pings.filter(ping => items.has(ping.itemId)).map(ping => {
@@ -347,6 +356,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       if (access.kind !== 'owner') throw new RequestError(403, 'Owner access required.');
       const item = state.items.find(item => item.id === input.itemId);
       if (!item) throw new RequestError(404, 'Item not found.');
+      if (handedOver(state, item)) throw new RequestError(409, 'This item has already been handed over.');
       item.publicNote = cleanText(input.description, 500);
       item.lastSeenPlace = cleanText(input.lastSeenPlace, 180);
     } else if (input.action === 'submit' || input.action === 'resume') {
@@ -356,6 +366,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       const item = state.items.find(item => item.qrSlug === input.slug &&
         (access.kind !== 'finder' || item.qrSlug === access.slug));
       if (!item) throw new RequestError(404, 'Item tag not found.');
+      if (input.action === 'submit' && handedOver(state, item)) {
+        throw new RequestError(409, 'This item has already been handed over.');
+      }
       if (!/^cpid-[a-z0-9]{16}$/.test(input.key ?? '')) throw new RequestError(400, 'Invalid finder session.');
       let ping = state.pings.find(p => p.itemId === item.id && p.clientPingId === input.key);
       if (!ping) {
@@ -364,7 +377,6 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           throw new RequestError(429, 'Too many reports for this tag. Try again later.');
         }
         if (input.action === 'resume') throw new RequestError(404, 'Finder session not found.');
-        if (handedOver(state, item)) throw new RequestError(409, 'This item has already been handed over.');
         if (state.pings.some(ping => ping.itemId === item.id && openReport(ping))) {
           throw new RequestError(409, 'A finder is already handling this item.');
         }
@@ -475,6 +487,9 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         const item = state.items.find(item => item.id === ping.itemId);
         if (item) {
           item.status = 'safe';
+          item.handedOver = true;
+          item.lastSeenPlace = '';
+          item.publicNote = '';
           if (item.escrowState === 'locked') item.escrowState = 'released';
         }
       } else if (input.action === 'renew') {

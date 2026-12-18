@@ -358,7 +358,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                 if (ownerView)
                   GlassCard(
                     child: Column(children: [
-                      RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 156),
+                      if (!handedOver)
+                        RecoveryQr(data: widget.store.itemQr(item.qrSlug), size: 156),
                       Text(widget.l10n.tr(handedOver ? 'handed_over' : 'finder_scan_hint')),
                       if (!handedOver) ...[
                         Text(widget.l10n.tr('finder_private_browser_hint'),

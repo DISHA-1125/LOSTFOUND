@@ -51,6 +51,8 @@ void main() {
       expect(store.verifyHandoffOtp(ping.id, '000000'), false);
       expect(store.verifyHandoffOtp(ping.id, ping.otp), true);
       expect(item.status, ItemStatus.safe);
+      expect(store.isHandedOver(item), isTrue);
+      expect(store.activeItems, isNot(contains(item)));
       expect(item.escrowState, EscrowState.released);
     });
   });

@@ -28,7 +28,7 @@ class TrackedItem {
   String bountyLabel;
   EscrowState escrowState;
   int scanCount;
-  final bool handedOver;
+  bool handedOver;
   final bool reportClaimed;
 
   Map<String, dynamic> toJson() => {
@@ -42,6 +42,7 @@ class TrackedItem {
         'bountyLabel': bountyLabel,
         'escrowState': escrowState.name,
         'scanCount': scanCount,
+        'handedOver': handedOver,
       };
 
   factory TrackedItem.fromJson(Map<String, dynamic> json) => TrackedItem(
