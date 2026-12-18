@@ -45,7 +45,7 @@ class AppPalette {
   static const _tabColors = [
     backdropEnd,
     Color(0xFFDDEAF3),
-    silk,
+    mist,
     Color(0xFFD6EDEE),
     Color(0xFFE0EDF2),
   ];
@@ -69,7 +69,7 @@ class AppPalette {
         primaryContainer: backdropEnd,
         onPrimaryContainer: ink,
         secondary: deepTeal,
-        secondaryContainer: silk,
+        secondaryContainer: mist,
         onSecondaryContainer: ink,
         surface: surface,
         onPrimary: Colors.white,
