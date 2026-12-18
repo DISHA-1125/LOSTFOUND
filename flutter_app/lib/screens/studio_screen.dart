@@ -481,6 +481,7 @@ class _StudioScreenState extends State<StudioScreen> {
                           ),
                           const SizedBox(height: 12),
                           TextField(
+                            key: const PageStorageKey<String>('sticker-text-scroll'),
                             controller: _caption,
                             maxLength: 48,
                             onChanged: (_) => _update(() {}),
