@@ -1,12 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { createRecoveryApi, removeSavedLandmarks, retainCompletedItemRecord } from './recovery-api.mjs';
 
 const slugPattern = /^[a-zA-Z0-9_-]{3,32}$/;
+const accountPrefix = /^(a[0-9a-f]{16})_[a-z2-9]{6}$/;
+const usernamePattern = /^[a-z0-9][a-z0-9_-]{2,31}$/;
 const keyPattern = /^cpid-[a-z0-9]{16}$/;
 const sessionLifetime = 8 * 60 * 60;
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (error, status) => Response.json({ error }, { status, headers });
+const derivePassword = promisify(scrypt);
 
 function sign(key, text) {
   return createHmac('sha256', key).update(text).digest('base64url');
@@ -18,14 +22,27 @@ function same(left, right) {
     timingSafeEqual(Buffer.from(left), Buffer.from(right));
 }
 
-function ownerSignedIn(request, key) {
-  if (!key) return false;
+function ownerAccount(request, key) {
+  if (!key) return null;
   const cookie = /(?:^|;\s*)__Host-silentping=([^;]+)/.exec(request.headers.get('cookie') ?? '')?.[1];
-  const [expires, mac] = cookie?.split('.') ?? [];
-  return /^\d+$/.test(expires ?? '') && Number(expires) > Date.now() && same(mac, sign(key, `owner:${expires}`));
+  const parts = cookie?.split('.') ?? [];
+  const [account, expires, mac] = parts.length === 2 ? ['primary', ...parts] : parts;
+  if (!/^\d+$/.test(expires ?? '') || Number(expires) <= Date.now()) return null;
+  if (parts.length === 2 && same(mac, sign(key, `owner:${expires}`))) return 'primary';
+  if ((account === 'primary' || /^a[0-9a-f]{16}$/.test(account ?? '')) &&
+      same(mac, sign(key, `account:${account}:${expires}`))) return account;
+  return null;
 }
 
-function signInPage(message = '', status = 200) {
+async function passwordHash(password, salt) {
+  const hash = await derivePassword(password, Buffer.from(salt, 'hex'), 32,
+    { N: 16_384, r: 8, p: 5 });
+  return hash.toString('hex');
+}
+
+function signInPage(message = '', status = 200, mode = 'login') {
+  const registering = mode === 'register';
+  const accountPage = mode === 'account';
   return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Silent Ping</title>
 <style>
@@ -38,25 +55,51 @@ function signInPage(message = '', status = 200) {
   :focus-visible{outline:3px solid #704561;outline-offset:3px} [role=alert]{margin:1rem 0 0;color:#872c35}
   @media(prefers-color-scheme:dark){:root{color:#fff4e8;background:#23282f}body{background:linear-gradient(135deg,#163d40,#23282f,#4e263f)}main{background:#23282f}button{background:#9be2d6;color:#113631}:focus-visible{outline-color:#9be2d6}[role=alert]{color:#ffc3c6}}
 </style>
-<main><h1>Silent Ping</h1><p>Sign in to manage your items and stickers.</p>
-<form method="post" action="/owner/login">
+<main><h1>Silent Ping</h1>${accountPage ? `<p>Manage your sign-in on this device.</p>
+<form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
+<p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
+<form method="post" action="/owner/${mode}">
   <label>Username<input required type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="username" maxlength="64"></label>
-  <label>Password<input required type="password" autocomplete="current-password" name="password" maxlength="128"></label>
-  <button>Sign in</button>
-</form>${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
+  <label>Password<input required type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" name="password" maxlength="128" ${registering ? 'minlength="12"' : ''}></label>
+  <button>${registering ? 'Create account' : 'Sign in'}</button>
+</form><p><a href="/owner/${registering ? 'sign-in' : 'register'}">${registering ? 'Already have an account? Sign in' : 'Create an account'}</a></p>`}
+${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const workspace = env.WORKSPACE.getByName('primary');
-    if (url.pathname === '/owner/login' || url.pathname.startsWith('/api/')) {
-      const response = await workspace.fetch(request);
+    const account = ownerAccount(request, env.SILENT_PING_OWNER_KEY);
+    if (url.pathname === '/owner/logout') {
+      if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return json('Invalid origin', 403);
+      return new Response(null, { status: 303, headers: { ...headers, Location: '/owner/sign-in',
+        'Set-Cookie': '__Host-silentping=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict' } });
+    }
+    if (url.pathname === '/owner/account') return account ? signInPage('', 200, 'account') : Response.redirect(new URL('/owner/sign-in', url), 303);
+    if (url.pathname === '/owner/register' && request.method === 'GET') return signInPage('', 200, 'register');
+    if (['/owner/login', '/owner/register'].includes(url.pathname)) {
+      return env.WORKSPACE.getByName('primary').fetch(request);
+    }
+    if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/health') return Response.json({ status: 'ok' }, { headers });
+      const tag = request.headers.get('x-finder-tag');
+      if (tag !== null && !slugPattern.test(tag)) return json('Invalid item tag', 400);
+      const workspace = tag ? accountPrefix.exec(tag)?.[1] ?? 'primary' : account;
+      if (!workspace) return json('Owner sign-in required.', 401);
+      const expected = request.headers.get('x-silentping-account');
+      if (!tag && ((expected !== null && expected !== workspace) ||
+          (expected === null && workspace !== 'primary' &&
+            (request.method !== 'GET' || url.pathname !== '/api/state')))) {
+        return json('The signed-in account changed. Reopen the app.', 401);
+      }
+      const routed = new Request(request);
+      routed.headers.set('x-silentping-workspace', workspace);
+      const response = await env.WORKSPACE.getByName(workspace).fetch(routed);
       if (response.status >= 400) console.warn('Workspace request rejected', request.method, url.pathname, response.status);
       return response;
     }
     if (url.pathname === '/owner/sign-in') return signInPage();
-    if (['/', '/scan'].includes(url.pathname) && !ownerSignedIn(request, env.SILENT_PING_OWNER_KEY)) {
+    if (['/', '/scan'].includes(url.pathname) && !account) {
       return Response.redirect(new URL('/owner/sign-in', url), 303);
     }
     return env.ASSETS.fetch(request);
@@ -71,6 +114,7 @@ export class Workspace extends DurableObject {
     this.sql.exec('INSERT INTO workspace SELECT 0, ? WHERE NOT EXISTS (SELECT 1 FROM workspace)',
       JSON.stringify({ locale: 'en', items: [], pings: [], messages: [], offlineQueue: [], landmarks: [] }));
     this.sql.exec('CREATE TABLE IF NOT EXISTS failed_logins (client TEXT PRIMARY KEY, attempts INTEGER, until INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS accounts (username TEXT PRIMARY KEY, workspace TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL)');
     ctx.storage.transactionSync(() => {
       const name = 'bottle-completed-handoff-cleanup';
       this.sql.exec('CREATE TABLE IF NOT EXISTS workspace_maintenance (name TEXT PRIMARY KEY)');
@@ -98,7 +142,8 @@ export class Workspace extends DurableObject {
     );
   }
 
-  async login(request, url) {
+  async login(request, url, registering = false) {
+    const mode = registering ? 'register' : 'login';
     const key = this.env.SILENT_PING_OWNER_KEY;
     if (!key || key.length < 24) return signInPage('Owner access is being configured.', 503);
     if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return json('Invalid origin', 403);
@@ -107,34 +152,54 @@ export class Workspace extends DurableObject {
     const now = Date.now();
     this.sql.exec('DELETE FROM failed_logins WHERE until <= ?', now);
     const limit = this.sql.exec('SELECT attempts FROM failed_logins WHERE client = ?', client).toArray()[0];
-    if (limit?.attempts >= 6) return signInPage('Too many attempts. Try again later.', 429);
+    if (limit?.attempts >= 6) return signInPage('Too many attempts. Try again later.', 429, mode);
     const body = await request.text();
     if (body.length > 1024) return json('Request too large', 413);
     const form = new URLSearchParams(body);
-    const username = (this.env.SILENT_PING_OWNER_USERNAME ?? 'owner').trim().toLowerCase();
+    const legacyUsername = (this.env.SILENT_PING_OWNER_USERNAME ?? 'owner').trim().toLowerCase();
     const suppliedUsername = (form.get('username') ?? '').trim().toLowerCase();
-    const passwordMatches = same(sign(key, form.get('password') ?? ''), sign(key, key));
-    if (!passwordMatches || suppliedUsername !== username) {
-      this.sql.exec(`INSERT INTO failed_logins VALUES (?, 1, ?)
-        ON CONFLICT(client) DO UPDATE SET attempts = attempts + 1`, client, now + 300000);
-      return signInPage('Check your username and password and try again.', 401);
+    const password = form.get('password') ?? '';
+    if (password.length > 128) return signInPage('Use a password of at most 128 characters.', 400, mode);
+    // Count attempts before hashing so concurrent requests share the same limit.
+    this.sql.exec(`INSERT INTO failed_logins VALUES (?, 1, ?)
+      ON CONFLICT(client) DO UPDATE SET attempts = attempts + 1`, client, now + 300000);
+    let account;
+    if (registering) {
+      if (!usernamePattern.test(suppliedUsername) || password.length < 12) {
+        return signInPage('Use a 3–32 character username with letters, numbers, hyphens or underscores, and a password of at least 12 characters.', 400, mode);
+      }
+      if (['owner', legacyUsername].includes(suppliedUsername)) return signInPage('Choose another username.', 409, mode);
+      const salt = randomBytes(16).toString('hex');
+      const hash = await passwordHash(password, salt);
+      account = `a${randomBytes(8).toString('hex')}`;
+      const created = this.sql.exec('INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?)', suppliedUsername, account, salt, hash);
+      if (!created.rowsWritten) return signInPage('Choose another username.', 409, mode);
+    } else if (suppliedUsername === legacyUsername) {
+      if (same(sign(key, password), sign(key, key))) account = 'primary';
+    } else if (usernamePattern.test(suppliedUsername)) {
+      const entry = this.sql.exec('SELECT workspace, salt, hash FROM accounts WHERE username = ?', suppliedUsername).toArray()[0];
+      const hash = await passwordHash(password || '\x00', entry?.salt ?? '00000000000000000000000000000000');
+      if (entry && same(hash, entry.hash)) account = entry.workspace;
     }
-    this.sql.exec('DELETE FROM failed_logins WHERE client = ?', client);
+    if (!account) return signInPage('Check your username and password and try again.', 401);
+    if (!registering) this.sql.exec('DELETE FROM failed_logins WHERE client = ?', client);
     const expires = now + sessionLifetime * 1000;
     return new Response(null, { status: 303, headers: { ...headers, Location: '/',
-      'Set-Cookie': `__Host-silentping=${expires}.${sign(key, `owner:${expires}`)}; Max-Age=${sessionLifetime}; Path=/; Secure; HttpOnly; SameSite=Strict` } });
+      'Set-Cookie': `__Host-silentping=${account}.${expires}.${sign(key, `account:${account}:${expires}`)}; Max-Age=${sessionLifetime}; Path=/; Secure; HttpOnly; SameSite=Strict` } });
   }
 
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/owner/login') return this.login(request, url);
+    if (url.pathname === '/owner/register') return this.login(request, url, true);
     if (url.pathname === '/api/health') return Response.json({ status: 'ok' }, { headers });
     const slug = request.headers.get('x-finder-tag');
     const key = request.headers.get('x-finder-key');
-    const signedIn = ownerSignedIn(request, this.env.SILENT_PING_OWNER_KEY);
+    const workspace = request.headers.get('x-silentping-workspace');
+    const signedIn = workspace === ownerAccount(request, this.env.SILENT_PING_OWNER_KEY) && workspace !== null;
     const access = slugPattern.test(slug ?? '')
       ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn }
-      : (signedIn ? { kind: 'owner', ownerSignedIn: true } : null);
+      : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace } : null);
     if (!access) return json('Owner sign-in required.', 401);
     if (url.pathname === '/api/events' && access.kind === 'finder') {
       const state = JSON.parse(this.sql.exec('SELECT state FROM workspace').one().state);
@@ -144,7 +209,11 @@ export class Workspace extends DurableObject {
         return json('A finder session is required for live updates.', 403);
       }
     }
-    return fetchResponse(this.api, request, url, access);
+    const response = await fetchResponse(this.api, request, url, access);
+    if (access.kind === 'owner' && url.pathname === '/api/state' && request.method === 'GET') {
+      response.headers.set('x-silentping-workspace', workspace);
+    }
+    return response;
   }
 }
 

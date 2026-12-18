@@ -34,7 +34,11 @@ class StudioScreen extends StatefulWidget {
 }
 
 class _StudioScreenState extends State<StudioScreen> {
-  static const _preferenceKey = 'silent_ping_sticker_design';
+  String get _preferenceKey {
+    final workspace = widget.store.workspaceId;
+    const key = 'silent_ping_sticker_design';
+    return workspace == null || workspace == 'primary' ? key : '${key}_$workspace';
+  }
   static const _appColors = (
     name: 'App colors',
     background: AppPalette.surface,

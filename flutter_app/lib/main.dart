@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'i18n/app_localizations.dart';
 import 'screens/dashboard_screen.dart';
@@ -209,6 +210,13 @@ class _MobileShellState extends State<_MobileShell> {
               },
             ),
             const Divider(),
+            if (widget.store.isOwnerWorkspace)
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Account'),
+                onTap: () => launchUrl(Uri.base.resolve('/owner/account'),
+                    webOnlyWindowName: '_self'),
+              ),
             SwitchListTile(
               title: Text(l10n.tr('offline_mode')),
               value: !widget.store.isOnline,

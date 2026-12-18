@@ -65,11 +65,14 @@ class SilentPingStore extends ChangeNotifier {
           ? parseSlugFromQr(Uri.base.path)
           : null;
   String? _finderKey;
+  String? _workspaceId;
+  String? get workspaceId => _workspaceId;
 
   Map<String, String> get _requestHeaders => {
         if (publicFinderTag case final slug?) 'x-finder-tag': slug,
         if (publicFinderTag != null && _finderKey != null)
           'x-finder-key': _finderKey!,
+        if (_workspaceId case final id?) 'x-silentping-account': id,
       };
 
   String itemQr(String slug) {
@@ -414,6 +417,7 @@ class SilentPingStore extends ChangeNotifier {
           throw StateError('Invalid backend response');
         }
         final state = jsonDecode(response.body);
+        _workspaceId = response.headers['x-silentping-workspace'];
         if (state != null) {
           await _acceptRemote((state as Map).cast<String, dynamic>());
         }
@@ -528,12 +532,26 @@ class SilentPingStore extends ChangeNotifier {
         final response = await http
             .get(_endpoint!, headers: _requestHeaders)
             .timeout(const Duration(seconds: 5));
+        if (!_disposed && isOwnerWorkspace && response.statusCode == 401) {
+          _revision = null;
+          items = [];
+          pings = [];
+          messages = [];
+          landmarks = [];
+          offlineQueue = [];
+          _events?.close();
+          _syncTimer?.cancel();
+          syncError = 'Your sign-in changed or expired. Reopen Silent Ping.';
+          notifyListeners();
+          return;
+        }
         if (_disposed ||
             generation != _generation ||
             response.statusCode != 200 ||
             (!force && response.headers['etag'] == _revision)) return;
         final state = jsonDecode(response.body);
         if (state == null) return;
+        _workspaceId ??= response.headers['x-silentping-workspace'];
         await _acceptRemote((state as Map).cast<String, dynamic>());
         if (!hasLoadedBackendState) syncError = null;
         _revision = response.headers['etag'];
@@ -617,6 +635,7 @@ class SilentPingStore extends ChangeNotifier {
             .put(endpoint,
                 headers: {
                   'content-type': 'application/json',
+                  ..._requestHeaders,
                   'x-workspace-revision': _revision!,
                 },
                 body: snapshot)
@@ -650,9 +669,11 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   String _newItemSlug() {
-    var slug = generateSlug();
+    final workspace = _workspaceId;
+    final prefix = workspace == null || workspace == 'primary' ? '' : '${workspace}_';
+    var slug = '$prefix${generateSlug()}';
     while (findBySlug(slug) != null) {
-      slug = generateSlug();
+      slug = '$prefix${generateSlug()}';
     }
     return slug;
   }
@@ -738,7 +759,7 @@ class SilentPingStore extends ChangeNotifier {
 
   String? parseSlugFromQr(String raw) {
     final trimmed = raw.trim();
-    if (RegExp(r'^[a-zA-Z0-9_-]{4,16}$').hasMatch(trimmed)) return trimmed;
+    if (RegExp(r'^[a-zA-Z0-9_-]{4,32}$').hasMatch(trimmed)) return trimmed;
     final uri = Uri.tryParse(trimmed);
     if (uri == null ||
         (uri.hasScheme && uri.scheme != 'http' && uri.scheme != 'https'))

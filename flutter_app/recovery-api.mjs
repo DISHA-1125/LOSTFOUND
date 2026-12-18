@@ -274,7 +274,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     }
   }
 
-  async function updateState(req, res) {
+  async function updateState(req, res, access) {
     const match = /^(?:W\/)?"(\d+)"$/.exec((req.headers['x-workspace-revision'] ?? req.headers['if-match'] ?? '').trim());
     if (!match) throw new RequestError(428, 'State revision required');
     const next = await readJson(req);
@@ -284,6 +284,12 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           (entry) => entry && typeof entry === 'object' &&
             (key === 'offlineQueue' || typeof entry.id === 'string')))) {
       throw new RequestError(400, 'Invalid workspace');
+    }
+    const prefix = access.workspace && access.workspace !== 'primary' ? `${access.workspace}_` : '';
+    if (next.items.some(item => typeof item.qrSlug !== 'string' ||
+        (prefix ? !item.qrSlug.startsWith(prefix) || !/^[a-z2-9]{6}$/.test(item.qrSlug.slice(prefix.length))
+          : /^a[0-9a-f]{16}_/.test(item.qrSlug)))) {
+      throw new RequestError(400, 'Invalid sticker tag for this workspace');
     }
 
     const { revision, state: raw } = readState.get();
@@ -505,7 +511,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       if (pathname === '/api/state') {
         if (req.method === 'PUT') {
           if (access.kind === 'finder') throw new RequestError(403, 'Owner access required.');
-          return await updateState(req, res);
+          return await updateState(req, res, access);
         }
         if (req.method !== 'GET') return reply(res, 405, { error: 'Use GET or PUT' });
         const { revision, state } = readState.get();

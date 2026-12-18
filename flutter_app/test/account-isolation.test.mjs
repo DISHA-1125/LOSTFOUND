@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {DatabaseSync} from 'node:sqlite';
+const source = (await readFile(new URL('../worker.mjs', import.meta.url), 'utf8'))
+  .replace("import { DurableObject } from 'cloudflare:workers';", 'class DurableObject { constructor(ctx, env) { this.env = env; } }')
+  .replace("'./recovery-api.mjs'", JSON.stringify(new URL('../recovery-api.mjs', import.meta.url).href));
+const {default: worker, Workspace} = await import(
+  'data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+
+export const env = {SILENT_PING_OWNER_KEY: 'local-test-legacy-key-123456'};
+const instances = new Map();
+env.WORKSPACE = {getByName(name) {
+  if (!instances.has(name)) {
+    const db = new DatabaseSync(':memory:');
+    const sql = {exec(query, ...params) {
+      const statement = db.prepare(query);
+      return query.startsWith('SELECT')
+        ? {toArray: () => statement.all(...params), one: () => statement.get(...params)}
+        : {rowsWritten: statement.run(...params).changes};
+    }};
+    instances.set(name, new Workspace({storage: {sql, transactionSync: fn => fn()}}, env));
+  }
+  return instances.get(name);
+}};
+const origin = 'https://app.test';
+const request = (path, options) => worker.fetch(new Request(origin + path, options), env);
+const auth = (path, username, password) => request(path, {method: 'POST', headers: {origin},
+  body: new URLSearchParams({username, password})});
+const cookie = response => response.headers.get('set-cookie').split(';')[0];
+
+try {
+  const password = 'local-test-account-password';
+  const a = await auth('/owner/register', 'alice', password);
+  const b = await auth('/owner/register', 'bob', password);
+  assert.equal(a.status, 303);
+  assert.equal(b.status, 303);
+  assert.equal((await auth('/owner/register', 'ALICE', password)).status, 409);
+  assert.equal((await auth('/owner/login', 'alice', 'incorrect')).status, 401);
+  assert.equal((await auth('/owner/login', 'alice', password)).status, 303);
+  const first = await request('/api/state', {headers: {cookie: cookie(a)}});
+  const account = first.headers.get('x-silentping-workspace');
+  const slug = account + '_abcdef';
+  const state = await first.json();
+  state.items.push({id: 'test-item', qrSlug: slug, name: 'Test item', status: 'safe'});
+  const save = {method: 'PUT', headers: {cookie: cookie(a), origin,
+    'if-match': first.headers.get('etag'), 'x-silentping-account': account,
+    'content-type': 'application/json'}, body: JSON.stringify(state)};
+  assert.equal((await request('/api/state', save)).status, 200);
+  const other = await request('/api/state', {headers: {cookie: cookie(b)}});
+  assert.deepEqual((await other.json()).items, []);
+  assert.equal((await request('/api/state', {...save, headers: {...save.headers, cookie: cookie(b)}})).status, 401);
+  const finder = await request('/api/state', {headers: {'x-finder-tag': slug}});
+  assert.equal((await finder.json()).items[0].qrSlug, slug);
+  const legacy = await auth('/owner/login', 'owner', env.SILENT_PING_OWNER_KEY);
+  assert.equal(legacy.status, 303);
+  const legacyState = await request('/api/state', {headers: {cookie: cookie(legacy)}});
+  assert.equal(legacyState.headers.get('x-silentping-workspace'), 'primary');
+} catch (error) {
+  console.error(error.name, error.message);
+  process.exitCode = 1;
+}
