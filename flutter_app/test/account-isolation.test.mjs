@@ -41,14 +41,22 @@ try {
   const first = await request('/api/state', {headers: {cookie: cookie(a)}});
   assert.equal(decodeURIComponent(first.headers.get('x-silentping-username')), 'alice 🌿');
   const account = first.headers.get('x-silentping-workspace');
+  const changeAvatar = avatar => request('/api/actions', {method: 'POST', headers: {
+    cookie: cookie(a), origin, 'content-type': 'application/json', 'x-silentping-account': account,
+  }, body: JSON.stringify({action: 'set-profile-avatar', avatar})});
+  assert.equal((await changeAvatar('unknown')).status, 400);
+  assert.equal((await changeAvatar('flower')).status, 200);
+  const profile = await request('/api/state', {headers: {cookie: cookie(a)}});
+  assert.equal((await profile.json()).profileAvatar, 'flower');
   const slug = account + '_abcdef';
   const state = await first.json();
   state.items.push({id: 'test-item', qrSlug: slug, name: 'Test item', status: 'lost',
     publicNote: 'Finder page detail', lastSeenPlace: 'Finder page location'});
   const save = {method: 'PUT', headers: {cookie: cookie(a), origin,
-    'if-match': first.headers.get('etag'), 'x-silentping-account': account,
+    'if-match': profile.headers.get('etag'), 'x-silentping-account': account,
     'content-type': 'application/json'}, body: JSON.stringify(state)};
   assert.equal((await request('/api/state', save)).status, 200);
+  assert.equal((await (await request('/api/state', {headers: {cookie: cookie(a)}})).json()).profileAvatar, 'flower');
   const other = await request('/api/state', {headers: {cookie: cookie(b)}});
   const otherAccount = other.headers.get('x-silentping-workspace');
   assert.deepEqual((await other.json()).items, []);
@@ -69,7 +77,9 @@ try {
   assert.equal((await publish(true)).status, 200);
   assert.equal((await request('/api/state', {...save, headers: {...save.headers, cookie: cookie(b)}})).status, 401);
   const finder = await request('/api/state', {headers: {'x-finder-tag': slug}});
-  assert.equal((await finder.json()).items[0].qrSlug, slug);
+  const finderState = await finder.json();
+  assert.equal(finderState.items[0].qrSlug, slug);
+  assert.equal(finderState.profileAvatar, undefined);
   assert.equal(finder.headers.get('x-silentping-username'), null);
   const key = 'cpid-abcdefgh23456789';
   const proofPhoto = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAeQAAAAASUVORK5CYII=';

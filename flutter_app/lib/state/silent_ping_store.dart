@@ -69,6 +69,12 @@ class SilentPingStore extends ChangeNotifier {
   String? _workspaceId;
   String? get workspaceId => _workspaceId;
   String? username;
+  ProfileAvatar profileAvatar = ProfileAvatar.person;
+
+  Future<void> setProfileAvatar(ProfileAvatar avatar) async {
+    if (avatar == profileAvatar) return;
+    await _action({'action': 'set-profile-avatar', 'avatar': avatar.name});
+  }
 
   Map<String, String> get _requestHeaders => {
         if (publicFinderTag case final slug?) 'x-finder-tag': slug,
@@ -561,6 +567,7 @@ class SilentPingStore extends ChangeNotifier {
           landmarks = [];
           offlineQueue = [];
           username = null;
+          profileAvatar = ProfileAvatar.person;
           _events?.close();
           _syncTimer?.cancel();
           syncError = 'Your sign-in changed or expired. Reopen Plush.';
@@ -603,6 +610,8 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void _restore(Map<String, dynamic> map) {
+    profileAvatar = ProfileAvatar.values.where((avatar) => avatar.name == map['profileAvatar'])
+        .firstOrNull ?? ProfileAvatar.person;
     if (map['locale'] is String) {
       locale = AppLocale.values.byName(map['locale'] as String);
     }

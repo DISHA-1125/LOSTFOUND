@@ -1,5 +1,7 @@
 enum ItemStatus { safe, lost, foundPending }
 
+enum ProfileAvatar { person, paw, eye, flower, moon, star }
+
 enum EscrowState { none, locked, released, refunded }
 
 class TrackedItem {

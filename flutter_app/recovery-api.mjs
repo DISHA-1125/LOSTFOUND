@@ -57,6 +57,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     (item.status === 'safe' && state.pings.some(ping => ping.itemId === item.id &&
       ping.isResolved && ping.hubStatus !== 'ABANDONED'));
   const openReport = ping => !ping.isResolved && !ping.blocked;
+  const profileAvatars = new Set(['person', 'paw', 'eye', 'flower', 'moon', 'star']);
   const reportDetails = {
     note: '', landmarkName: null, lat: null, lng: null, accuracyM: null,
     photoPath: null, proofPhoto: null, otp: '', expiresAt: null, failures: 0, lockedUntil: null,
@@ -300,6 +301,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     if (Number(match[1]) !== revision) throw new RequestError(412, 'Workspace changed since it was loaded');
     const current = JSON.parse(raw);
     if (current != null) {
+      next.profileAvatar = current.profileAvatar ?? null;
       const previousItems = new Map(current.items.map(item => [item.id, item]));
       next.items = next.items.map(item => {
         const previous = previousItems.get(item.id);
@@ -324,6 +326,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
       const pings = new Set(next.pings.map(ping => ping.id));
       next.messages = current.messages.filter(message => pings.has(message.pingId));
     } else {
+      delete next.profileAvatar;
       next.pings = next.pings.map(ping => ({
         ...ping, otp: String(randomInt(100000, 1000000)), expiresAt: Date.now() + codeLifetime,
         clientPingId: '',
@@ -355,7 +358,11 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         throw new RequestError(404, 'Handoff not found.');
       }
     }
-    if (input.action === 'publish-lost-item') {
+    if (input.action === 'set-profile-avatar') {
+      if (access.kind !== 'owner') throw new RequestError(403, 'Owner access required.');
+      if (!profileAvatars.has(input.avatar)) throw new RequestError(400, 'Choose an available avatar.');
+      state.profileAvatar = input.avatar;
+    } else if (input.action === 'publish-lost-item') {
       if (access.kind !== 'owner' || !access.feedPublication) throw new RequestError(403, 'Owner access required.');
       const item = state.items.find(item => item.id === input.itemId);
       if (!item) throw new RequestError(404, 'Item not found.');

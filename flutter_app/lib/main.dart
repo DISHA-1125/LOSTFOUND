@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'i18n/app_localizations.dart';
+import 'models/silent_ping_models.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/finder_ping_screen.dart';
 import 'screens/home_screen.dart';
@@ -203,6 +204,46 @@ class _MobileShellState extends State<_MobileShell> {
     }
   }
 
+  Widget _avatar(ProfileAvatar avatar, {double radius = 18}) {
+    return CircleAvatar(
+      radius: radius,
+      child: Icon(switch (avatar) {
+        ProfileAvatar.person => Icons.person_outline,
+        ProfileAvatar.paw => Icons.pets,
+        ProfileAvatar.eye => Icons.visibility_outlined,
+        ProfileAvatar.flower => Icons.local_florist_outlined,
+        ProfileAvatar.moon => Icons.dark_mode_outlined,
+        ProfileAvatar.star => Icons.star_outline,
+      }, size: radius),
+    );
+  }
+
+  Future<void> _chooseAvatar(AppLocalizations l10n) async {
+    final chosen = await showDialog<ProfileAvatar>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.tr('choose_avatar')),
+        children: [
+          for (final avatar in ProfileAvatar.values)
+            ListTile(
+              leading: _avatar(avatar),
+              title: Text(l10n.tr('avatar_${avatar.name}')),
+              selected: avatar == widget.store.profileAvatar,
+              trailing: avatar == widget.store.profileAvatar ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(dialogContext, avatar),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    try {
+      await widget.store.setProfileAvatar(chosen);
+    } on LiveActionError catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)));
+    }
+  }
+
   void _openQuickMenu() {
     final l10n = AppLocalizations(widget.store.locale);
     showModalBottomSheet<void>(
@@ -224,9 +265,14 @@ class _MobileShellState extends State<_MobileShell> {
             const SizedBox(height: 8),
             if (widget.store.username case final name?)
               ListTile(
-                leading: const Icon(Icons.account_circle_outlined),
+                leading: _avatar(widget.store.profileAvatar),
                 title: Text(l10n.tr('profile')),
                 subtitle: Text(name),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _chooseAvatar(l10n);
+                },
               ),
             ListTile(
               leading: const Icon(Icons.insights_outlined),
@@ -331,6 +377,12 @@ class _MobileShellState extends State<_MobileShell> {
           ],
         ),
         actions: [
+          if (_tab == 0 && widget.store.username != null)
+            IconButton(
+              tooltip: l10n.tr('choose_avatar'),
+              icon: _avatar(widget.store.profileAvatar, radius: 13),
+              onPressed: () => _chooseAvatar(l10n),
+            ),
           if (!widget.store.isOnline)
             IconButton(
               tooltip: l10n.tr('offline_mode'),
