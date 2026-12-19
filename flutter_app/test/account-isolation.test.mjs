@@ -43,13 +43,30 @@ try {
   const account = first.headers.get('x-silentping-workspace');
   const slug = account + '_abcdef';
   const state = await first.json();
-  state.items.push({id: 'test-item', qrSlug: slug, name: 'Test item', status: 'safe'});
+  state.items.push({id: 'test-item', qrSlug: slug, name: 'Test item', status: 'lost',
+    publicNote: 'Finder page detail', lastSeenPlace: 'Finder page location'});
   const save = {method: 'PUT', headers: {cookie: cookie(a), origin,
     'if-match': first.headers.get('etag'), 'x-silentping-account': account,
     'content-type': 'application/json'}, body: JSON.stringify(state)};
   assert.equal((await request('/api/state', save)).status, 200);
   const other = await request('/api/state', {headers: {cookie: cookie(b)}});
+  const otherAccount = other.headers.get('x-silentping-workspace');
   assert.deepEqual((await other.json()).items, []);
+  const readFeed = async () => (await (await request('/api/lost-items', {headers: {cookie: cookie(b)}})).json()).items;
+  const publish = (published, credentials = a, workspace = account) => request('/api/lost-items', {
+    method: 'POST', headers: {cookie: cookie(credentials), origin, 'x-silentping-account': workspace},
+    body: JSON.stringify({itemId: 'test-item', published}),
+  });
+  assert.equal((await request('/api/lost-items')).status, 401);
+  assert.deepEqual(await readFeed(), []);
+  assert.equal((await publish(true, b, otherAccount)).status, 404);
+  assert.equal((await publish(true)).status, 200);
+  const published = await readFeed();
+  assert.equal(published[0].slug, slug);
+  assert.deepEqual(Object.keys(published[0]).sort(), ['category', 'name', 'publishedAt', 'slug']);
+  assert.equal((await publish(false)).status, 200);
+  assert.deepEqual(await readFeed(), []);
+  assert.equal((await publish(true)).status, 200);
   assert.equal((await request('/api/state', {...save, headers: {...save.headers, cookie: cookie(b)}})).status, 401);
   const finder = await request('/api/state', {headers: {'x-finder-tag': slug}});
   assert.equal((await finder.json()).items[0].qrSlug, slug);
@@ -65,6 +82,7 @@ try {
   const opened = await report.json();
   assert.equal(opened.state.pings[0].ownerName, 'alice 🌿');
   assert.equal(opened.state.pings[0].finderName, 'தமிழ்!');
+  assert.deepEqual(await readFeed(), []);
   const visitor = await request('/api/state', {headers: {'x-finder-tag': slug}});
   assert.deepEqual((await visitor.json()).pings, []);
   const ownerReport = await request('/api/state', {headers: {cookie: cookie(a)}});

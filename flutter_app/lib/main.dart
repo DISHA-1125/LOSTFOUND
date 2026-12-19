@@ -8,6 +8,7 @@ import 'i18n/app_localizations.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/finder_ping_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/lost_feed_screen.dart';
 import 'screens/hub_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/studio_screen.dart';
@@ -284,6 +285,10 @@ class _MobileShellState extends State<_MobileShell> {
         onNavigateTab: _selectTab,
         onAddItem: () => _selectTab(1, addItem: true),
         onOpenSlug: _openSlug,
+        onOpenLostFeed: widget.store.isOwnerWorkspace
+            ? () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+                builder: (_) => LostFeedScreen(store: widget.store, l10n: l10n)))
+            : null,
       ),
       DashboardScreen(
         store: widget.store,

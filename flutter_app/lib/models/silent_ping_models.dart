@@ -16,6 +16,7 @@ class TrackedItem {
     this.scanCount = 0,
     this.handedOver = false,
     this.reportClaimed = false,
+    this.sharedInFeed = false,
   });
 
   final String id;
@@ -30,6 +31,7 @@ class TrackedItem {
   int scanCount;
   bool handedOver;
   final bool reportClaimed;
+  final bool sharedInFeed;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -58,6 +60,7 @@ class TrackedItem {
         scanCount: (json['scanCount'] as num?)?.toInt() ?? 0,
         handedOver: json['handedOver'] == true,
         reportClaimed: json['reportClaimed'] == true,
+        sharedInFeed: json['publishedAt'] is num,
       );
 }
 

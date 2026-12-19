@@ -11,6 +11,7 @@ import '../models/silent_ping_models.dart';
 import '../theme/app_palette.dart';
 
 typedef HandoffCode = ({String pingId, String otp, DateTime? expiresAt});
+typedef LostFeedItem = ({String name, String category, String slug});
 
 class LiveActionError implements Exception {
   const LiveActionError(this.message);
@@ -453,8 +454,26 @@ class SilentPingStore extends ChangeNotifier {
         {...merged, 'pings': pings.map((ping) => ping.toJson()).toList()}));
   }
 
+  Future<List<LostFeedItem>> readLostFeed() async {
+    final response = await http.get(_endpoint!.resolve('/api/lost-items'),
+        headers: _requestHeaders).timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw const LiveActionError('Could not load Lost Items.');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return [
+      for (final item in data['items'] as List)
+        (name: item['name'] as String, category: item['category'] as String,
+          slug: item['slug'] as String),
+    ];
+  }
+
+  Future<void> setLostItemPublished(String itemId, bool published) async {
+    await _action({'itemId': itemId, 'published': published}, path: '/api/lost-items');
+  }
+
   Future<Map<String, dynamic>> _action(Map<String, Object?> input,
-      {bool allowOffline = false}) {
+      {bool allowOffline = false, String path = '/api/actions'}) {
     if (!isOnline && !allowOffline)
       return Future.error(const LiveActionError('Reconnect to continue.'));
     final generation = _generation;
@@ -465,7 +484,7 @@ class SilentPingStore extends ChangeNotifier {
       try {
         response = await http
             .post(
-              _endpoint!.resolve('/api/actions'),
+              _endpoint!.resolve(path),
               headers: {..._requestHeaders, 'content-type': 'application/json'},
               body: jsonEncode(input),
             )

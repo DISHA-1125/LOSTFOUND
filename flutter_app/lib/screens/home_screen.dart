@@ -14,6 +14,7 @@ class HomeScreen extends StatelessWidget {
     required this.onNavigateTab,
     required this.onAddItem,
     required this.onOpenSlug,
+    this.onOpenLostFeed,
   });
 
   final SilentPingStore store;
@@ -21,6 +22,7 @@ class HomeScreen extends StatelessWidget {
   final void Function(int tabIndex) onNavigateTab;
   final VoidCallback onAddItem;
   final void Function(String slug) onOpenSlug;
+  final VoidCallback? onOpenLostFeed;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +68,15 @@ class HomeScreen extends StatelessWidget {
                 ink: scheme.onSecondaryContainer,
                 onTap: () => onNavigateTab(3),
               ),
+              if (onOpenLostFeed case final open?)
+                (
+                  title: 'lost_feed',
+                  description: 'lost_feed_hint',
+                  icon: Icons.travel_explore,
+                  color: scheme.surface,
+                  ink: scheme.onSurface,
+                  onTap: open,
+                ),
             ]) ...[
               const SizedBox(height: 10),
               Material(

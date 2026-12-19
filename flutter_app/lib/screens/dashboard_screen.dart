@@ -323,6 +323,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: Text(widget.l10n.tr('edit_item_details')),
                   ),
+                  if (widget.store.isOwnerWorkspace && selected.status == ItemStatus.lost)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(widget.l10n.tr('publish_lost_item')),
+                      subtitle: Text(widget.l10n.tr('publish_lost_item_hint')),
+                      value: selected.sharedInFeed,
+                      onChanged: (value) async {
+                        try {
+                          await widget.store.setLostItemPublished(selected.id, value);
+                        } on LiveActionError catch (error) {
+                          if (context.mounted) ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(error.message)));
+                        }
+                      },
+                    ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -506,6 +521,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   messages: chat,
                   senderRole: 'OWNER',
                   peerName: activePing.finderName,
+                  myName: activePing.ownerName ?? widget.store.username,
                   l10n: widget.l10n,
                   closed: activePing.blocked || activePing.isResolved,
                   onSend: (text) => widget.store

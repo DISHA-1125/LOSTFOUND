@@ -305,7 +305,8 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         const previous = previousItems.get(item.id);
         return previous && handedOver(current, previous)
           ? { ...previous, handedOver: true }
-          : { ...item, handedOver: false };
+          : { ...item, handedOver: false,
+              publishedAt: item.status === 'lost' && previous?.qrSlug === item.qrSlug ? previous.publishedAt ?? null : null };
       });
       const updates = new Map(next.pings.map(ping => [ping.id, ping]));
       const items = new Set(next.items.map(item => item.id));
@@ -354,7 +355,15 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         throw new RequestError(404, 'Handoff not found.');
       }
     }
-    if (input.action === 'edit-item-details') {
+    if (input.action === 'publish-lost-item') {
+      if (access.kind !== 'owner' || !access.feedPublication) throw new RequestError(403, 'Owner access required.');
+      const item = state.items.find(item => item.id === input.itemId);
+      if (!item) throw new RequestError(404, 'Item not found.');
+      if (input.published && (item.status !== 'lost' || handedOver(state, item))) {
+        throw new RequestError(409, 'Mark the item lost before publishing it.');
+      }
+      item.publishedAt = input.published ? now : null;
+    } else if (input.action === 'edit-item-details') {
       if (access.kind !== 'owner') throw new RequestError(403, 'Owner access required.');
       const item = state.items.find(item => item.id === input.itemId);
       if (!item) throw new RequestError(404, 'Item not found.');
@@ -396,6 +405,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           throw new RequestError(503, 'Photo storage is temporarily full. Try again after pending handoffs are completed.');
         }
         item.status = 'foundPending';
+        item.publishedAt = null;
       } else {
         changed = false;
       }

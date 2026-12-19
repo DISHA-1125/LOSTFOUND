@@ -15,6 +15,7 @@ class HandoffChat extends StatefulWidget {
     required this.closed,
     required this.onSend,
     this.peerName,
+    this.myName,
   });
 
   final List<ChatMessage> messages;
@@ -23,6 +24,7 @@ class HandoffChat extends StatefulWidget {
   final bool closed;
   final Future<void> Function(String) onSend;
   final String? peerName;
+  final String? myName;
 
   @override
   State<HandoffChat> createState() => _HandoffChatState();
@@ -129,8 +131,9 @@ class _HandoffChatState extends State<HandoffChat> {
               children: [
                 Text(l10n.tr(widget.senderRole == 'OWNER' ? 'chat_with_finder' : 'chat_with_owner'),
                     style: theme.textTheme.titleMedium),
-                if (widget.peerName case final name? when !widget.closed)
-                  Text(name, style: theme.textTheme.bodyMedium),
+                if (!widget.closed && (widget.myName != null || widget.peerName != null))
+                  Text([widget.myName, widget.peerName].whereType<String>().join(' · '),
+                      style: theme.textTheme.bodyMedium),
               ],
             ),
           ),

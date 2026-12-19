@@ -91,6 +91,37 @@ export default {
       const workspace = tag ? accountPrefix.exec(tag)?.[1] ?? 'primary' : account;
       if (!workspace) return json('Owner sign-in required.', 401);
       const expected = request.headers.get('x-silentping-account');
+      if (url.pathname === '/api/lost-items') {
+        if (tag || !account || (expected && expected !== account)) return json('Sign in to view Lost Items.', 401);
+        const directory = env.WORKSPACE.getByName('primary');
+        if (request.method === 'GET') {
+          const entries = await directory.feedIndex();
+          const grouped = Map.groupBy(entries, entry => entry.workspace);
+          const batches = await Promise.all(Array.from(grouped, async ([id, entries]) =>
+            env.WORKSPACE.getByName(id).publishedItems(entries.map(entry => entry.item_id))));
+          return Response.json({items: batches.flat().sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 30)}, {headers});
+        }
+        if (request.method !== 'POST' || request.headers.get('origin') !== url.origin || expected !== account) {
+          return json('Invalid publication request', 403);
+        }
+        if (Number(request.headers.get('content-length')) > 1024) return json('Request too large', 413);
+        const body = await request.text();
+        if (body.length > 1024) return json('Request too large', 413);
+        let input;
+        try { input = JSON.parse(body); } catch { return json('Invalid publication request', 400); }
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(input?.itemId ?? '') || typeof input?.published !== 'boolean') {
+          return json('Invalid publication request', 400);
+        }
+        const routed = new Request(new URL('/api/actions', url), {method: 'POST', headers: {
+          cookie: request.headers.get('cookie') ?? '', origin: url.origin, 'content-type': 'application/json',
+          'x-silentping-workspace': account,
+          'x-silentping-publish': '1',
+          'x-silentping-owner-name': encodeURIComponent(await directory.usernameFor(account) ?? ''),
+        }, body: JSON.stringify({...input, action: 'publish-lost-item'})});
+        const response = await env.WORKSPACE.getByName(account).fetch(routed);
+        if (response.ok && input.published) await directory.indexPublication(account, input.itemId);
+        return response;
+      }
       if (!tag && ((expected !== null && expected !== workspace) ||
           (expected === null && workspace !== 'primary' &&
             (request.method !== 'GET' || url.pathname !== '/api/state')))) {
@@ -100,6 +131,7 @@ export default {
       routed.headers.set('x-silentping-workspace', workspace);
       routed.headers.delete('x-silentping-owner-name');
       routed.headers.delete('x-silentping-finder-name');
+      routed.headers.delete('x-silentping-publish');
       if (['/api/state', '/api/actions'].includes(url.pathname)) {
         const directory = env.WORKSPACE.getByName('primary');
         const ownerName = await directory.usernameFor(workspace);
@@ -130,6 +162,7 @@ export class Workspace extends DurableObject {
       JSON.stringify({ locale: 'en', items: [], pings: [], messages: [], offlineQueue: [], landmarks: [] }));
     this.sql.exec('CREATE TABLE IF NOT EXISTS failed_logins (client TEXT PRIMARY KEY, attempts INTEGER, until INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS accounts (username TEXT PRIMARY KEY, workspace TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS lost_feed (workspace TEXT NOT NULL, item_id TEXT NOT NULL, indexed_at INTEGER NOT NULL, PRIMARY KEY (workspace, item_id))');
     ctx.storage.transactionSync(() => {
       const name = 'bottle-completed-handoff-cleanup';
       this.sql.exec('CREATE TABLE IF NOT EXISTS workspace_maintenance (name TEXT PRIMARY KEY)');
@@ -160,6 +193,24 @@ export class Workspace extends DurableObject {
   usernameFor(workspace) {
     if (workspace === 'primary') return normalizeUsername(this.env.SILENT_PING_OWNER_USERNAME ?? 'owner');
     return this.sql.exec('SELECT username FROM accounts WHERE workspace = ?', workspace).toArray()[0]?.username ?? null;
+  }
+
+  indexPublication(workspace, itemId) {
+    this.sql.exec(`INSERT INTO lost_feed VALUES (?, ?, ?) ON CONFLICT(workspace, item_id)
+      DO UPDATE SET indexed_at = excluded.indexed_at`, workspace, itemId, Date.now());
+  }
+
+  feedIndex() {
+    return this.sql.exec('SELECT workspace, item_id FROM lost_feed ORDER BY indexed_at DESC LIMIT 32').toArray();
+  }
+
+  publishedItems(ids) {
+    const { state } = this.sql.exec('SELECT state FROM workspace').one();
+    const selected = new Set(ids);
+    return JSON.parse(state).items.filter(item => selected.has(item.id) && item.status === 'lost' &&
+      !item.handedOver && Number.isFinite(item.publishedAt)).map(item => ({
+        name: item.name ?? '', category: item.category ?? '', slug: item.qrSlug, publishedAt: item.publishedAt,
+      }));
   }
 
   async login(request, url, registering = false) {
@@ -221,7 +272,8 @@ export class Workspace extends DurableObject {
     const finderName = decodeURIComponent(request.headers.get('x-silentping-finder-name') ?? '');
     const access = slugPattern.test(slug ?? '')
       ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn, ownerName, finderName }
-      : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace, ownerName } : null);
+      : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace, ownerName,
+        feedPublication: request.headers.get('x-silentping-publish') === '1' } : null);
     if (!access) return json('Owner sign-in required.', 401);
     if (url.pathname === '/api/events' && access.kind === 'finder') {
       const state = JSON.parse(this.sql.exec('SELECT state FROM workspace').one().state);

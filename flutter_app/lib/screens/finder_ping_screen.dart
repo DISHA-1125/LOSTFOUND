@@ -530,6 +530,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           .toList(),
                       senderRole: 'FINDER',
                       peerName: ping?.ownerName,
+                      myName: ping?.finderName,
                       l10n: widget.l10n,
                       closed: closed || ping?.blocked == true,
                       onSend: (text) => widget.store.sendLiveMessage(
