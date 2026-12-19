@@ -28,7 +28,7 @@ class AppLocalizations {
 
   static const Map<AppLocale, Map<String, String>> _strings = {
     AppLocale.en: {
-      'app_title': 'Silent Ping',
+      'app_title': 'Plush',
       'nav_home': 'Home',
       'nav_items': 'My Items',
       'nav_studio': 'QR Stickers',
@@ -50,7 +50,7 @@ class AppLocalizations {
       'home_make_sticker': 'Make a QR sticker',
       'home_items_description': 'Register belongings, mark them lost, and open finder reports.',
       'home_stickers_description': 'Design and print a QR label for each item.',
-      'home_scan_description': 'Scan a Silent Ping sticker to report a found item.',
+      'home_scan_description': 'Scan a Plush sticker to report a found item.',
       'home_pickup_description': 'Finders share a photo and GPS to open a private chat. A pickup code confirms the handover.',
       'sign_out': 'Sign out',
       'sign_out_failed': 'Could not sign out. Try again.',
@@ -180,7 +180,7 @@ class AppLocalizations {
       'getting_location': 'Getting location…',
     },
     AppLocale.hi: {
-      'app_title': 'Silent Ping',
+      'app_title': 'Plush',
       'nav_home': 'होम',
       'nav_items': 'सामान',
       'nav_studio': 'स्टिकर',
@@ -209,7 +209,7 @@ class AppLocalizations {
       'drop_hub': 'ड्रॉप हब',
     },
     AppLocale.ta: {
-      'app_title': 'Silent Ping',
+      'app_title': 'Plush',
       'nav_home': 'முகப்பு',
       'nav_items': 'பொருள்',
       'nav_studio': 'ஸ்டிக்கர்',
@@ -238,7 +238,7 @@ class AppLocalizations {
       'drop_hub': 'டிராப் ஹப்',
     },
     AppLocale.es: {
-      'app_title': 'Silent Ping',
+      'app_title': 'Plush',
       'nav_home': 'Inicio',
       'nav_items': 'Objetos',
       'nav_studio': 'QR',

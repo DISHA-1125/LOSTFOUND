@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Silent Ping</string>
+	<string>Plush</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>silent_ping</string>
+	<string>Plush</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -23,7 +23,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Silent Ping uses the camera to scan QR stickers and attach optional found-item photos.</string>
+	<string>Plush uses the camera to scan QR stickers and attach optional found-item photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select a photo of the found item or a QR screenshot to scan.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

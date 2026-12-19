@@ -563,7 +563,7 @@ class SilentPingStore extends ChangeNotifier {
           username = null;
           _events?.close();
           _syncTimer?.cancel();
-          syncError = 'Your sign-in changed or expired. Reopen Silent Ping.';
+          syncError = 'Your sign-in changed or expired. Reopen Plush.';
           notifyListeners();
           return;
         }

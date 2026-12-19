@@ -221,7 +221,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
       if (!expiry.isAfter(DateTime.now())) return;
     }
     final message =
-        'Silent Ping · ${widget.l10n.tr('handoff_code')} ${handoff.otp}';
+        'Plush · ${widget.l10n.tr('handoff_code')} ${handoff.otp}';
     final sms = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
     try {
       if (await launchUrl(sms,

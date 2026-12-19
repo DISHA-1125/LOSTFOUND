@@ -292,7 +292,7 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       final bytes = await document.save();
       await Printing.layoutPdf(
-          name: 'silent-ping-stickers', onLayout: (_) async => bytes);
+          name: 'plush-stickers', onLayout: (_) async => bytes);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

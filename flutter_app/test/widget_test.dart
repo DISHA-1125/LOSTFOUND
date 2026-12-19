@@ -60,7 +60,7 @@ void main() {
   testWidgets('SilentPingApp renders mobile home shell', (tester) async {
     await tester.pumpWidget(const SilentPingApp());
     await tester.pumpAndSettle();
-    expect(find.text('Silent Ping'), findsOneWidget);
+    expect(find.text('Plush'), findsOneWidget);
     expect(find.text('Item tags'), findsOneWidget);
   });
 

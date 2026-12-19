@@ -45,7 +45,7 @@ function signInPage(message = '', status = 200, mode = 'login') {
   const registering = mode === 'register';
   const accountPage = mode === 'account';
   return new Response(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Silent Ping</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Plush</title>
 <style>
   :root{font:16px system-ui;color:#29242b;background:#f5eadb;color-scheme:light dark}
   body{box-sizing:border-box;display:grid;place-items:center;min-height:100svh;margin:0;padding:1.25rem;background:linear-gradient(135deg,#dff4eb,#f5eadb,#efd5e4)}
@@ -56,7 +56,7 @@ function signInPage(message = '', status = 200, mode = 'login') {
   :focus-visible{outline:3px solid #704561;outline-offset:3px} [role=alert]{margin:1rem 0 0;color:#872c35}
   @media(prefers-color-scheme:dark){:root{color:#fff4e8;background:#23282f}body{background:linear-gradient(135deg,#163d40,#23282f,#4e263f)}main{background:#23282f}button{background:#9be2d6;color:#113631}:focus-visible{outline-color:#9be2d6}[role=alert]{color:#ffc3c6}}
 </style>
-<main><h1>Silent Ping</h1>${accountPage ? `<p>Manage your sign-in on this device.</p>
+<main><h1>Plush</h1>${accountPage ? `<p>Manage your sign-in on this device.</p>
 <form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
 <p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
 <form method="post" action="/owner/${mode}">

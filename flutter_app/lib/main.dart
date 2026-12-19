@@ -97,7 +97,7 @@ class _SilentPingAppState extends State<SilentPingApp> {
       listenable: _store,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Silent Ping',
+          title: 'Plush',
           locale: Locale(_store.locale.name),
           supportedLocales: AppLocale.values.map((value) => Locale(value.name)),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
