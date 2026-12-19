@@ -221,6 +221,12 @@ class _MobileShellState extends State<_MobileShell> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
+            if (widget.store.username case final name?)
+              ListTile(
+                leading: const Icon(Icons.account_circle_outlined),
+                title: Text(l10n.tr('profile')),
+                subtitle: Text(name),
+              ),
             ListTile(
               leading: const Icon(Icons.insights_outlined),
               title: Text(l10n.tr('nav_hub')),
@@ -308,9 +314,16 @@ class _MobileShellState extends State<_MobileShell> {
                 onPressed: _openQuickMenu,
                 icon: AppVectorIcon.menu(size: 20, color: scheme.onSurface),
               ),
-        title: Text(
-          l10n.tr(['app_title', 'nav_items', 'nav_studio', 'nav_scan', 'nav_hub'][_tab]),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.tr(['app_title', 'nav_items', 'nav_studio', 'nav_scan', 'nav_hub'][_tab]),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            if (widget.store.username case final name? when _tab == 0)
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall),
+          ],
         ),
         actions: [
           if (!widget.store.isOnline)

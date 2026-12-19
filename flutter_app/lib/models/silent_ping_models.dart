@@ -166,6 +166,8 @@ class PingRecord {
     this.accuracyM,
     this.landmarkName,
     this.pickupLandmark,
+    this.ownerName,
+    this.finderName,
     this.note = '',
     this.photoPath,
     this.hasProofPhoto = false,
@@ -185,6 +187,8 @@ class PingRecord {
   final int? accuracyM;
   final String? landmarkName;
   final String? pickupLandmark;
+  final String? ownerName;
+  final String? finderName;
   final String note;
   final String? photoPath;
   final bool hasProofPhoto;
@@ -222,6 +226,8 @@ class PingRecord {
         accuracyM: (json['accuracyM'] as num?)?.toInt(),
         landmarkName: json['landmarkName'] as String?,
         pickupLandmark: json['pickupLandmark'] as String?,
+        ownerName: json['ownerName'] as String?,
+        finderName: json['finderName'] as String?,
         note: (json['note'] as String?) ?? '',
         photoPath: json['photoPath'] as String?,
         hasProofPhoto: json['hasProofPhoto'] == true,

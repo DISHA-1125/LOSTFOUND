@@ -150,13 +150,15 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           expiresAt === pickupCodeExpiresAt && now < expiresAt;
         return { ...message, body: available ? `Pickup code: ${ping.otp}` : 'Pickup code no longer available.' };
       }),
-      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, landmarkName, ...ping }) => {
+      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, landmarkName, finderName, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
         const location = ping.isResolved
           ? { lat: null, lng: null, accuracyM: null, landmarkName: null, note: '', photoPath: null }
           : {};
         return { ...ping, ...location, otp: '', clientPingId: '',
+          ownerName: openReport(ping) ? access.ownerName || null : null,
+          finderName: openReport(ping) ? finderName || null : null,
           pickupLandmark: access.kind === 'owner' && openReport(ping) &&
             pickupLandmarks.get(ping.id)?.expiresAt > now ? pickupLandmarks.get(ping.id).text : null,
           hasProofPhoto: access.kind === 'owner' && openReport(ping) && !!proofPhoto,
@@ -387,6 +389,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           createdAt: new Date(now).toISOString(), isResolved: false, hubStatus: 'NONE',
           lat: input.lat, lng: input.lng, accuracyM: input.accuracyM, proofPhoto,
           note: cleanText(input.note, 280),
+          finderName: access.finderName || cleanText(input.finderName, 64),
         };
         state.pings.unshift(ping);
         if (Buffer.byteLength(JSON.stringify(state)) > 1_850_000) {
@@ -481,6 +484,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           if (report.itemId !== ping.itemId) continue;
           if (!report.isResolved) report.hubStatus = 'ABANDONED';
           Object.assign(report, reportDetails, { isResolved: true });
+          delete report.finderName;
           cleared.add(report.id);
         }
         state.messages = state.messages.filter(message => !cleared.has(message.pingId));

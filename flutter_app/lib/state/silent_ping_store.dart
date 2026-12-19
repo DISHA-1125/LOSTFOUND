@@ -67,6 +67,7 @@ class SilentPingStore extends ChangeNotifier {
   String? _finderKey;
   String? _workspaceId;
   String? get workspaceId => _workspaceId;
+  String? username;
 
   Map<String, String> get _requestHeaders => {
         if (publicFinderTag case final slug?) 'x-finder-tag': slug,
@@ -161,7 +162,7 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   Future<HandoffCode?> submitLivePing(QueuedPing ping,
-      {List<int>? proofPhoto, DateTime? gpsCapturedAt}) async {
+      {List<int>? proofPhoto, DateTime? gpsCapturedAt, String? finderName}) async {
     if (hasBackend && (!isOnline || proofPhoto == null || gpsCapturedAt == null)) {
       throw const LiveActionError('Connect and attach a photo and fresh GPS location to report this item.');
     }
@@ -176,6 +177,7 @@ class SilentPingStore extends ChangeNotifier {
         'capturedAt': gpsCapturedAt!.millisecondsSinceEpoch,
         'proofPhoto': base64Encode(proofPhoto!),
         'note': ping.note,
+        if (finderName != null) 'finderName': finderName,
       });
       return (
         pingId: data['pingId'] as String,
@@ -417,6 +419,7 @@ class SilentPingStore extends ChangeNotifier {
         }
         final state = jsonDecode(response.body);
         _workspaceId = response.headers['x-silentping-workspace'];
+        username = _readUsername(response);
         if (state != null) {
           await _acceptRemote((state as Map).cast<String, dynamic>());
         }
@@ -538,6 +541,7 @@ class SilentPingStore extends ChangeNotifier {
           messages = [];
           landmarks = [];
           offlineQueue = [];
+          username = null;
           _events?.close();
           _syncTimer?.cancel();
           syncError = 'Your sign-in changed or expired. Reopen Silent Ping.';
@@ -551,6 +555,7 @@ class SilentPingStore extends ChangeNotifier {
         final state = jsonDecode(response.body);
         if (state == null) return;
         _workspaceId ??= response.headers['x-silentping-workspace'];
+        username ??= _readUsername(response);
         await _acceptRemote((state as Map).cast<String, dynamic>());
         if (!hasLoadedBackendState) syncError = null;
         _revision = response.headers['etag'];
@@ -563,6 +568,11 @@ class SilentPingStore extends ChangeNotifier {
 
   void retryTagLookup() {
     if (hasBackend) _refresh(location: true);
+  }
+
+  String? _readUsername(http.Response response) {
+    final value = response.headers['x-silentping-username'];
+    return value == null ? null : Uri.decodeComponent(value);
   }
 
   @override

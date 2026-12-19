@@ -39,6 +39,7 @@ try {
   assert.equal((await auth('/owner/login', 'alice 🌿', 'incorrect')).status, 401);
   assert.equal((await auth('/owner/login', 'alice 🌿', password)).status, 303);
   const first = await request('/api/state', {headers: {cookie: cookie(a)}});
+  assert.equal(decodeURIComponent(first.headers.get('x-silentping-username')), 'alice 🌿');
   const account = first.headers.get('x-silentping-workspace');
   const slug = account + '_abcdef';
   const state = await first.json();
@@ -52,6 +53,29 @@ try {
   assert.equal((await request('/api/state', {...save, headers: {...save.headers, cookie: cookie(b)}})).status, 401);
   const finder = await request('/api/state', {headers: {'x-finder-tag': slug}});
   assert.equal((await finder.json()).items[0].qrSlug, slug);
+  assert.equal(finder.headers.get('x-silentping-username'), null);
+  const key = 'cpid-abcdefgh23456789';
+  const proofPhoto = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAeQAAAAASUVORK5CYII=';
+  const report = await request('/api/actions', {method: 'POST', headers: {
+    cookie: cookie(b), origin, 'content-type': 'application/json',
+    'x-finder-tag': slug, 'x-finder-key': key,
+  }, body: JSON.stringify({action: 'submit', slug, key, finderName: 'spoofed',
+    proofPhoto, lat: 45, lng: -71, accuracyM: 10, capturedAt: Date.now()})});
+  assert.equal(report.status, 200);
+  const opened = await report.json();
+  assert.equal(opened.state.pings[0].ownerName, 'alice 🌿');
+  assert.equal(opened.state.pings[0].finderName, 'தமிழ்!');
+  const visitor = await request('/api/state', {headers: {'x-finder-tag': slug}});
+  assert.deepEqual((await visitor.json()).pings, []);
+  const ownerReport = await request('/api/state', {headers: {cookie: cookie(a)}});
+  assert.equal((await ownerReport.json()).pings[0].finderName, 'தமிழ்!');
+  const verify = await request('/api/actions', {method: 'POST', headers: {
+    cookie: cookie(a), origin, 'content-type': 'application/json', 'x-silentping-account': account,
+  }, body: JSON.stringify({action: 'verify', role: 'OWNER', pingId: opened.pingId, code: opened.otp})});
+  assert.equal(verify.status, 200);
+  const closed = (await verify.json()).state.pings[0];
+  assert.equal(closed.finderName, null);
+  assert.equal(closed.ownerName, null);
   const legacy = await auth('/owner/login', 'owner', env.SILENT_PING_OWNER_KEY);
   assert.equal(legacy.status, 303);
   const legacyState = await request('/api/state', {headers: {cookie: cookie(legacy)}});

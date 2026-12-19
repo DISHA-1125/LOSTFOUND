@@ -98,6 +98,17 @@ export default {
       }
       const routed = new Request(request);
       routed.headers.set('x-silentping-workspace', workspace);
+      routed.headers.delete('x-silentping-owner-name');
+      routed.headers.delete('x-silentping-finder-name');
+      if (['/api/state', '/api/actions'].includes(url.pathname)) {
+        const directory = env.WORKSPACE.getByName('primary');
+        const ownerName = await directory.usernameFor(workspace);
+        if (ownerName) routed.headers.set('x-silentping-owner-name', encodeURIComponent(ownerName));
+        if (tag && account && account !== workspace && url.pathname === '/api/actions') {
+          const finderName = await directory.usernameFor(account);
+          if (finderName) routed.headers.set('x-silentping-finder-name', encodeURIComponent(finderName));
+        }
+      }
       const response = await env.WORKSPACE.getByName(workspace).fetch(routed);
       if (response.status >= 400) console.warn('Workspace request rejected', request.method, url.pathname, response.status);
       return response;
@@ -144,6 +155,11 @@ export class Workspace extends DurableObject {
       { run: (state, revision) => ({ changes: this.sql.exec(
         'UPDATE workspace SET state = ?, revision = revision + 1 WHERE revision = ?', state, revision).rowsWritten }) },
     );
+  }
+
+  usernameFor(workspace) {
+    if (workspace === 'primary') return normalizeUsername(this.env.SILENT_PING_OWNER_USERNAME ?? 'owner');
+    return this.sql.exec('SELECT username FROM accounts WHERE workspace = ?', workspace).toArray()[0]?.username ?? null;
   }
 
   async login(request, url, registering = false) {
@@ -201,9 +217,11 @@ export class Workspace extends DurableObject {
     const key = request.headers.get('x-finder-key');
     const workspace = request.headers.get('x-silentping-workspace');
     const signedIn = workspace === ownerAccount(request, this.env.SILENT_PING_OWNER_KEY) && workspace !== null;
+    const ownerName = decodeURIComponent(request.headers.get('x-silentping-owner-name') ?? '');
+    const finderName = decodeURIComponent(request.headers.get('x-silentping-finder-name') ?? '');
     const access = slugPattern.test(slug ?? '')
-      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn }
-      : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace } : null);
+      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn, ownerName, finderName }
+      : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace, ownerName } : null);
     if (!access) return json('Owner sign-in required.', 401);
     if (url.pathname === '/api/events' && access.kind === 'finder') {
       const state = JSON.parse(this.sql.exec('SELECT state FROM workspace').one().state);
@@ -216,6 +234,7 @@ export class Workspace extends DurableObject {
     const response = await fetchResponse(this.api, request, url, access);
     if (access.kind === 'owner' && url.pathname === '/api/state' && request.method === 'GET') {
       response.headers.set('x-silentping-workspace', workspace);
+      if (ownerName) response.headers.set('x-silentping-username', encodeURIComponent(ownerName));
     }
     return response;
   }

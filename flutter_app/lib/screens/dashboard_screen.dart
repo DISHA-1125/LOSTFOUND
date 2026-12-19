@@ -491,6 +491,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 if (!activePing.isResolved) ...[
                   const SizedBox(height: 10),
+                  if (activePing.finderName case final name?)
+                    Text('${widget.l10n.tr('finder_username')} $name'),
                   HandoffVerifier(
                     key: ValueKey(activePing.id),
                     label: widget.l10n.tr('verify_otp'),
@@ -503,6 +505,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: ValueKey('chat-${activePing.id}'),
                   messages: chat,
                   senderRole: 'OWNER',
+                  peerName: activePing.finderName,
                   l10n: widget.l10n,
                   closed: activePing.blocked || activePing.isResolved,
                   onSend: (text) => widget.store

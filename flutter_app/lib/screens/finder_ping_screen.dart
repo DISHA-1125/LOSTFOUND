@@ -33,6 +33,7 @@ class FinderPingScreen extends StatefulWidget {
 
 class _FinderPingScreenState extends State<FinderPingScreen> {
   final _noteCtrl = TextEditingController();
+  final _finderNameCtrl = TextEditingController();
   final _pickupLandmarkCtrl = TextEditingController();
   double? _lat;
   double? _lng;
@@ -83,6 +84,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
   void dispose() {
     _expiryTimer?.cancel();
     _noteCtrl.dispose();
+    _finderNameCtrl.dispose();
     _pickupLandmarkCtrl.dispose();
     super.dispose();
   }
@@ -158,7 +160,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
         accuracyM: _accuracyM,
         note: _noteCtrl.text,
         photoPath: _photoPath,
-      ), proofPhoto: _photoBytes, gpsCapturedAt: _gpsCapturedAt);
+      ), proofPhoto: _photoBytes, gpsCapturedAt: _gpsCapturedAt,
+        finderName: _finderNameCtrl.text);
       if (result != null || !widget.store.isOnline) {
         unawaited(widget.store
             .rememberFinderSession(widget.slug, _clientPingId)
@@ -413,6 +416,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           ),
                         if (!closed && !expired) ...[
                           const SizedBox(height: 4),
+                          if (ping?.ownerName case final name?)
+                            Text('${widget.l10n.tr('owner_username')} $name'),
                           Text(widget.l10n.tr('show_at_pickup')),
                           const SizedBox(height: 8),
                           Text(handoff.otp,
@@ -524,6 +529,7 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           .where((message) => message.pingId == handoff.pingId)
                           .toList(),
                       senderRole: 'FINDER',
+                      peerName: ping?.ownerName,
                       l10n: widget.l10n,
                       closed: closed || ping?.blocked == true,
                       onSend: (text) => widget.store.sendLiveMessage(
@@ -633,6 +639,15 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
+                        if (needsProof && !ownerView)
+                          TextField(
+                            controller: _finderNameCtrl,
+                            enabled: !_submitting,
+                            maxLength: 64,
+                            decoration: InputDecoration(
+                              labelText: widget.l10n.tr('finder_display_name'),
+                            ),
+                          ),
                         TextField(
                           controller: _noteCtrl,
                           maxLength: 280,

@@ -14,6 +14,7 @@ class HandoffChat extends StatefulWidget {
     required this.l10n,
     required this.closed,
     required this.onSend,
+    this.peerName,
   });
 
   final List<ChatMessage> messages;
@@ -21,6 +22,7 @@ class HandoffChat extends StatefulWidget {
   final AppLocalizations l10n;
   final bool closed;
   final Future<void> Function(String) onSend;
+  final String? peerName;
 
   @override
   State<HandoffChat> createState() => _HandoffChatState();
@@ -122,11 +124,16 @@ class _HandoffChatState extends State<HandoffChat> {
       children: [
         Row(children: [
           Expanded(
-              child: Text(
-                  l10n.tr(widget.senderRole == 'OWNER'
-                      ? 'chat_with_finder'
-                      : 'chat_with_owner'),
-                  style: theme.textTheme.titleMedium)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.tr(widget.senderRole == 'OWNER' ? 'chat_with_finder' : 'chat_with_owner'),
+                    style: theme.textTheme.titleMedium),
+                if (widget.peerName case final name? when !widget.closed)
+                  Text(name, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: l10n.tr(dark ? 'light_chat' : 'dark_chat'),
             onPressed: () => _setDark(!dark),
