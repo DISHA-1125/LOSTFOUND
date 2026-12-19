@@ -610,8 +610,7 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void _restore(Map<String, dynamic> map) {
-    profileAvatar = ProfileAvatar.values.where((avatar) => avatar.name == map['profileAvatar'])
-        .firstOrNull ?? ProfileAvatar.person;
+    profileAvatar = ProfileAvatar.parse(map['profileAvatar']) ?? ProfileAvatar.person;
     if (map['locale'] is String) {
       locale = AppLocale.values.byName(map['locale'] as String);
     }

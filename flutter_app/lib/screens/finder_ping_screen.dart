@@ -531,6 +531,8 @@ class _FinderPingScreenState extends State<FinderPingScreen> {
                       senderRole: 'FINDER',
                       peerName: ping?.ownerName,
                       myName: ping?.finderName,
+                      myAvatar: ping?.finderAvatar,
+                      peerAvatar: ping?.ownerAvatar,
                       l10n: widget.l10n,
                       closed: closed || ping?.blocked == true,
                       onSend: (text) => widget.store.sendLiveMessage(

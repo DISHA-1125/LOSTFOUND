@@ -111,6 +111,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
   }
 
   function publicState(state, access) {
+    const ownerAvatar = profileAvatars.has(state?.profileAvatar) ? state.profileAvatar : null;
     if (access.kind === 'finder') {
       const item = state?.items.find(item => item.qrSlug === access.slug);
       const completed = item && handedOver(state, item);
@@ -151,7 +152,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           expiresAt === pickupCodeExpiresAt && now < expiresAt;
         return { ...message, body: available ? `Pickup code: ${ping.otp}` : 'Pickup code no longer available.' };
       }),
-      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, landmarkName, finderName, ...ping }) => {
+      pings: state.pings.map(({ otp, clientPingId, expiresAt, failures, lockedUntil, liveLocation, proofPhoto, landmarkName, finderName, finderAvatar, ...ping }) => {
         const share = liveLocations.get(ping.id);
         const visible = share && share.expiresAt > Date.now() && !ping.blocked && !ping.isResolved;
         const location = ping.isResolved
@@ -160,6 +161,8 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
         return { ...ping, ...location, otp: '', clientPingId: '',
           ownerName: openReport(ping) ? access.ownerName || null : null,
           finderName: openReport(ping) ? finderName || null : null,
+          ownerAvatar: openReport(ping) ? ownerAvatar : null,
+          finderAvatar: openReport(ping) && profileAvatars.has(finderAvatar) ? finderAvatar : null,
           pickupLandmark: access.kind === 'owner' && openReport(ping) &&
             pickupLandmarks.get(ping.id)?.expiresAt > now ? pickupLandmarks.get(ping.id).text : null,
           hasProofPhoto: access.kind === 'owner' && openReport(ping) && !!proofPhoto,
@@ -406,6 +409,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           lat: input.lat, lng: input.lng, accuracyM: input.accuracyM, proofPhoto,
           note: cleanText(input.note, 280),
           finderName: access.finderName || cleanText(input.finderName, 64),
+          finderAvatar: profileAvatars.has(access.finderAvatar) ? access.finderAvatar : null,
         };
         state.pings.unshift(ping);
         if (Buffer.byteLength(JSON.stringify(state)) > 1_850_000) {
@@ -502,6 +506,7 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
           if (!report.isResolved) report.hubStatus = 'ABANDONED';
           Object.assign(report, reportDetails, { isResolved: true });
           delete report.finderName;
+          delete report.finderAvatar;
           cleared.add(report.id);
         }
         state.messages = state.messages.filter(message => !cleared.has(message.pingId));

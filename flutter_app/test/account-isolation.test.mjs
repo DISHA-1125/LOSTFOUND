@@ -60,6 +60,10 @@ try {
   const other = await request('/api/state', {headers: {cookie: cookie(b)}});
   const otherAccount = other.headers.get('x-silentping-workspace');
   assert.deepEqual((await other.json()).items, []);
+  const finderAvatar = await request('/api/actions', {method: 'POST', headers: {
+    cookie: cookie(b), origin, 'content-type': 'application/json', 'x-silentping-account': otherAccount,
+  }, body: JSON.stringify({action: 'set-profile-avatar', avatar: 'moon'})});
+  assert.equal(finderAvatar.status, 200);
   const readFeed = async () => (await (await request('/api/lost-items', {headers: {cookie: cookie(b)}})).json()).items;
   const publish = (published, credentials = a, workspace = account) => request('/api/lost-items', {
     method: 'POST', headers: {cookie: cookie(credentials), origin, 'x-silentping-account': workspace},
@@ -92,6 +96,8 @@ try {
   const opened = await report.json();
   assert.equal(opened.state.pings[0].ownerName, 'alice 🌿');
   assert.equal(opened.state.pings[0].finderName, 'தமிழ்!');
+  assert.equal(opened.state.pings[0].ownerAvatar, 'flower');
+  assert.equal(opened.state.pings[0].finderAvatar, 'moon');
   assert.deepEqual(await readFeed(), []);
   const visitor = await request('/api/state', {headers: {'x-finder-tag': slug}});
   assert.deepEqual((await visitor.json()).pings, []);
@@ -104,6 +110,8 @@ try {
   const closed = (await verify.json()).state.pings[0];
   assert.equal(closed.finderName, null);
   assert.equal(closed.ownerName, null);
+  assert.equal(closed.ownerAvatar, null);
+  assert.equal(closed.finderAvatar, null);
   const legacy = await auth('/owner/login', 'owner', env.SILENT_PING_OWNER_KEY);
   assert.equal(legacy.status, 303);
   const legacyState = await request('/api/state', {headers: {cookie: cookie(legacy)}});

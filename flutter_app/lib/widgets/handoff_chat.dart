@@ -5,6 +5,7 @@ import '../i18n/app_localizations.dart';
 import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
+import 'profile_avatar.dart';
 
 class HandoffChat extends StatefulWidget {
   const HandoffChat({
@@ -16,6 +17,8 @@ class HandoffChat extends StatefulWidget {
     required this.onSend,
     this.peerName,
     this.myName,
+    this.myAvatar,
+    this.peerAvatar,
   });
 
   final List<ChatMessage> messages;
@@ -25,6 +28,8 @@ class HandoffChat extends StatefulWidget {
   final Future<void> Function(String) onSend;
   final String? peerName;
   final String? myName;
+  final ProfileAvatar? myAvatar;
+  final ProfileAvatar? peerAvatar;
 
   @override
   State<HandoffChat> createState() => _HandoffChatState();
@@ -132,8 +137,25 @@ class _HandoffChatState extends State<HandoffChat> {
                 Text(l10n.tr(widget.senderRole == 'OWNER' ? 'chat_with_finder' : 'chat_with_owner'),
                     style: theme.textTheme.titleMedium),
                 if (!widget.closed && (widget.myName != null || widget.peerName != null))
-                  Text([widget.myName, widget.peerName].whereType<String>().join(' · '),
-                      style: theme.textTheme.bodyMedium),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        for (final (name, avatar) in [
+                          (widget.myName, widget.myAvatar),
+                          (widget.peerName, widget.peerAvatar),
+                        ])
+                          if (name != null)
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              ProfileAvatarIcon(avatar ?? ProfileAvatar.person, radius: 11),
+                              const SizedBox(width: 5),
+                              Flexible(child: Text(name, style: theme.textTheme.bodyMedium)),
+                            ]),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

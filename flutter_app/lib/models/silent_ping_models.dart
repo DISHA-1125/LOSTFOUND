@@ -1,6 +1,11 @@
 enum ItemStatus { safe, lost, foundPending }
 
-enum ProfileAvatar { person, paw, eye, flower, moon, star }
+enum ProfileAvatar {
+  person, paw, eye, flower, moon, star;
+
+  static ProfileAvatar? parse(Object? name) =>
+      values.where((avatar) => avatar.name == name).firstOrNull;
+}
 
 enum EscrowState { none, locked, released, refunded }
 
@@ -173,6 +178,8 @@ class PingRecord {
     this.pickupLandmark,
     this.ownerName,
     this.finderName,
+    this.ownerAvatar,
+    this.finderAvatar,
     this.note = '',
     this.photoPath,
     this.hasProofPhoto = false,
@@ -194,6 +201,8 @@ class PingRecord {
   final String? pickupLandmark;
   final String? ownerName;
   final String? finderName;
+  final ProfileAvatar? ownerAvatar;
+  final ProfileAvatar? finderAvatar;
   final String note;
   final String? photoPath;
   final bool hasProofPhoto;
@@ -233,6 +242,8 @@ class PingRecord {
         pickupLandmark: json['pickupLandmark'] as String?,
         ownerName: json['ownerName'] as String?,
         finderName: json['finderName'] as String?,
+        ownerAvatar: ProfileAvatar.parse(json['ownerAvatar']),
+        finderAvatar: ProfileAvatar.parse(json['finderAvatar']),
         note: (json['note'] as String?) ?? '',
         photoPath: json['photoPath'] as String?,
         hasProofPhoto: json['hasProofPhoto'] == true,

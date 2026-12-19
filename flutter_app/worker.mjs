@@ -131,6 +131,7 @@ export default {
       routed.headers.set('x-silentping-workspace', workspace);
       routed.headers.delete('x-silentping-owner-name');
       routed.headers.delete('x-silentping-finder-name');
+      routed.headers.delete('x-silentping-finder-avatar');
       routed.headers.delete('x-silentping-publish');
       if (['/api/state', '/api/actions'].includes(url.pathname)) {
         const directory = env.WORKSPACE.getByName('primary');
@@ -139,6 +140,10 @@ export default {
         if (tag && account && account !== workspace && url.pathname === '/api/actions') {
           const finderName = await directory.usernameFor(account);
           if (finderName) routed.headers.set('x-silentping-finder-name', encodeURIComponent(finderName));
+          if (finderName) {
+            const avatar = await env.WORKSPACE.getByName(account).profileAvatarForChat();
+            if (avatar) routed.headers.set('x-silentping-finder-avatar', avatar);
+          }
         }
       }
       const response = await env.WORKSPACE.getByName(workspace).fetch(routed);
@@ -193,6 +198,11 @@ export class Workspace extends DurableObject {
   usernameFor(workspace) {
     if (workspace === 'primary') return normalizeUsername(this.env.SILENT_PING_OWNER_USERNAME ?? 'owner');
     return this.sql.exec('SELECT username FROM accounts WHERE workspace = ?', workspace).toArray()[0]?.username ?? null;
+  }
+
+  profileAvatarForChat() {
+    const { state } = this.sql.exec('SELECT state FROM workspace').one();
+    return JSON.parse(state).profileAvatar ?? null;
   }
 
   indexPublication(workspace, itemId) {
@@ -271,7 +281,8 @@ export class Workspace extends DurableObject {
     const ownerName = decodeURIComponent(request.headers.get('x-silentping-owner-name') ?? '');
     const finderName = decodeURIComponent(request.headers.get('x-silentping-finder-name') ?? '');
     const access = slugPattern.test(slug ?? '')
-      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn, ownerName, finderName }
+      ? { kind: 'finder', slug, key: keyPattern.test(key ?? '') ? key : null, ownerSignedIn: signedIn, ownerName, finderName,
+        finderAvatar: request.headers.get('x-silentping-finder-avatar') }
       : (signedIn ? { kind: 'owner', ownerSignedIn: true, workspace, ownerName,
         feedPublication: request.headers.get('x-silentping-publish') === '1' } : null);
     if (!access) return json('Owner sign-in required.', 401);

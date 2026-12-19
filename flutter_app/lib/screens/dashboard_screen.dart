@@ -522,6 +522,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   senderRole: 'OWNER',
                   peerName: activePing.finderName,
                   myName: activePing.ownerName ?? widget.store.username,
+                  myAvatar: activePing.ownerAvatar ?? widget.store.profileAvatar,
+                  peerAvatar: activePing.finderAvatar,
                   l10n: widget.l10n,
                   closed: activePing.blocked || activePing.isResolved,
                   onSend: (text) => widget.store
