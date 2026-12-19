@@ -5,7 +5,8 @@ import { createRecoveryApi, removeSavedLandmarks, retainCompletedItemRecord } fr
 
 const slugPattern = /^[a-zA-Z0-9_-]{3,32}$/;
 const accountPrefix = /^(a[0-9a-f]{16})_[a-z2-9]{6}$/;
-const usernamePattern = /^[a-z0-9][a-z0-9_-]{2,31}$/;
+const normalizeUsername = value => value.normalize('NFKC').trim().toLowerCase();
+const validUsername = value => value.length > 0 && value.length <= 64 && !/\p{Cc}/u.test(value);
 const keyPattern = /^cpid-[a-z0-9]{16}$/;
 const sessionLifetime = 8 * 60 * 60;
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -60,7 +61,8 @@ function signInPage(message = '', status = 200, mode = 'login') {
 <p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
 <form method="post" action="/owner/${mode}">
   <label>Username<input required type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="username" maxlength="64"></label>
-  <label>Password<input required type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" name="password" maxlength="128" ${registering ? 'minlength="12"' : ''}></label>
+  <label>Password<input required type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" name="password" maxlength="128" ${registering ? 'minlength="9" aria-describedby="password-length"' : ''}></label>
+  ${registering ? '<small id="password-length">Use at least 9 characters.</small>' : ''}
   <button>${registering ? 'Create account' : 'Sign in'}</button>
 </form><p><a href="/owner/${registering ? 'sign-in' : 'register'}">${registering ? 'Already have an account? Sign in' : 'Create an account'}</a></p>`}
 ${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
@@ -149,17 +151,17 @@ export class Workspace extends DurableObject {
     const key = this.env.SILENT_PING_OWNER_KEY;
     if (!key || key.length < 24) return signInPage('Owner access is being configured.', 503);
     if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return json('Invalid origin', 403);
-    if (Number(request.headers.get('content-length')) > 1024) return json('Request too large', 413);
+    if (Number(request.headers.get('content-length')) > 4096) return json('Request too large', 413);
     const client = request.headers.get('CF-Connecting-IP') ?? 'local';
     const now = Date.now();
     this.sql.exec('DELETE FROM failed_logins WHERE until <= ?', now);
     const limit = this.sql.exec('SELECT attempts FROM failed_logins WHERE client = ?', client).toArray()[0];
     if (limit?.attempts >= 6) return signInPage('Too many attempts. Try again later.', 429, mode);
     const body = await request.text();
-    if (body.length > 1024) return json('Request too large', 413);
+    if (body.length > 4096) return json('Request too large', 413);
     const form = new URLSearchParams(body);
-    const legacyUsername = (this.env.SILENT_PING_OWNER_USERNAME ?? 'owner').trim().toLowerCase();
-    const suppliedUsername = (form.get('username') ?? '').trim().toLowerCase();
+    const legacyUsername = normalizeUsername(this.env.SILENT_PING_OWNER_USERNAME ?? 'owner');
+    const suppliedUsername = normalizeUsername(form.get('username') ?? '');
     const password = form.get('password') ?? '';
     if (password.length > 128) return signInPage('Use a password of at most 128 characters.', 400, mode);
     // Count attempts before hashing so concurrent requests share the same limit.
@@ -167,8 +169,8 @@ export class Workspace extends DurableObject {
       ON CONFLICT(client) DO UPDATE SET attempts = attempts + 1`, client, now + 300000);
     let account;
     if (registering) {
-      if (!usernamePattern.test(suppliedUsername) || password.length < 12) {
-        return signInPage('Use a 3–32 character username with letters, numbers, hyphens or underscores, and a password of at least 12 characters.', 400, mode);
+      if (!validUsername(suppliedUsername) || password.length < 9) {
+        return signInPage('Enter a username of 1–64 characters and a password of at least 9 characters.', 400, mode);
       }
       if (['owner', legacyUsername].includes(suppliedUsername)) return signInPage('Choose another username.', 409, mode);
       const salt = randomBytes(16).toString('hex');
@@ -178,7 +180,7 @@ export class Workspace extends DurableObject {
       if (!created.rowsWritten) return signInPage('Choose another username.', 409, mode);
     } else if (suppliedUsername === legacyUsername) {
       if (same(sign(key, password), sign(key, key))) account = 'primary';
-    } else if (usernamePattern.test(suppliedUsername)) {
+    } else if (validUsername(suppliedUsername)) {
       const entry = this.sql.exec('SELECT workspace, salt, hash FROM accounts WHERE username = ?', suppliedUsername).toArray()[0];
       const hash = await passwordHash(password || '\x00', entry?.salt ?? '00000000000000000000000000000000');
       if (entry && same(hash, entry.hash)) account = entry.workspace;

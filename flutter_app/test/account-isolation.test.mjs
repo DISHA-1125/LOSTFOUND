@@ -29,14 +29,15 @@ const auth = (path, username, password) => request(path, {method: 'POST', header
 const cookie = response => response.headers.get('set-cookie').split(';')[0];
 
 try {
-  const password = 'local-test-account-password';
-  const a = await auth('/owner/register', 'alice', password);
-  const b = await auth('/owner/register', 'bob', password);
+  const password = 'testpass9';
+  assert.equal((await auth('/owner/register', 'unused', 'short123')).status, 400);
+  const a = await auth('/owner/register', 'Alice 🌿', password);
+  const b = await auth('/owner/register', 'தமிழ்!', password);
   assert.equal(a.status, 303);
   assert.equal(b.status, 303);
-  assert.equal((await auth('/owner/register', 'ALICE', password)).status, 409);
-  assert.equal((await auth('/owner/login', 'alice', 'incorrect')).status, 401);
-  assert.equal((await auth('/owner/login', 'alice', password)).status, 303);
+  assert.equal((await auth('/owner/register', '  ＡＬＩＣＥ 🌿 ', password)).status, 409);
+  assert.equal((await auth('/owner/login', 'alice 🌿', 'incorrect')).status, 401);
+  assert.equal((await auth('/owner/login', 'alice 🌿', password)).status, 303);
   const first = await request('/api/state', {headers: {cookie: cookie(a)}});
   const account = first.headers.get('x-silentping-workspace');
   const slug = account + '_abcdef';
