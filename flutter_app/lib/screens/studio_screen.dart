@@ -73,7 +73,6 @@ class _StudioScreenState extends State<StudioScreen> {
     ),
     (name: 'Ink', background: Colors.white, accent: AppPalette.ink),
   ];
-  static const _grids = [(2, 4), (3, 6), (4, 8)];
   final _caption = TextEditingController();
   late final _prefs = SharedPreferences.getInstance();
   Timer? _pendingSave;
@@ -83,7 +82,6 @@ class _StudioScreenState extends State<StudioScreen> {
   Color _accentColor = _appColors.accent;
 
   String? _itemId;
-  int _grid = 1;
   bool _letter = false;
   bool _stacked = false;
   bool _showName = true;
@@ -133,7 +131,6 @@ class _StudioScreenState extends State<StudioScreen> {
       final raw = (await _prefs).getString(_preferenceKey);
       if (!mounted || raw == null) return;
       final design = jsonDecode(raw) as Map<String, dynamic>;
-      _grid = (design['grid'] as int? ?? 1).clamp(0, _grids.length - 1);
       _letter = design['letter'] == true;
       _stacked = design['stacked'] == true;
       _showName = design['showName'] != false;
@@ -172,7 +169,6 @@ class _StudioScreenState extends State<StudioScreen> {
   void _saveDesign() {
     _pendingSave = null;
     final design = {
-      'grid': _grid,
       'letter': _letter,
       'stacked': _stacked,
       'showName': _showName,
@@ -208,7 +204,8 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() => _exporting = true);
     final caption = _stickerCaption;
     final colors = _colors;
-    final (columns, rows) = _grids[_grid];
+    const stickersPerItem = 3;
+    const itemsPerPage = 6;
     final stacked = _stacked;
     final showName = _showName;
     final showTag = _showTag;
@@ -233,10 +230,10 @@ class _StudioScreenState extends State<StudioScreen> {
       final document = pw.Document();
       const margin = 10 * PdfPageFormat.mm;
       const gap = 3 * PdfPageFormat.mm;
-      final width = (format.width - 2 * margin - (columns - 1) * gap) / columns;
-      final height = (format.height - 2 * margin - (rows - 1) * gap) / rows;
-      final capacity = columns * rows;
-      final count = labels.length > capacity ? labels.length : capacity;
+      final width = (format.width - 2 * margin - (stickersPerItem - 1) * gap) /
+          stickersPerItem;
+      final height = (format.height - 2 * margin - (itemsPerPage - 1) * gap) /
+          itemsPerPage;
       final background = PdfColor.fromInt(colors.background.toARGB32());
       final accent = PdfColor.fromInt(colors.accent.toARGB32());
       final ink = PdfColor.fromInt(colors.ink.toARGB32());
@@ -254,19 +251,17 @@ class _StudioScreenState extends State<StudioScreen> {
                   fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
                 )),
           );
-      for (var offset = 0; offset < count; offset += capacity) {
-        final end = (offset + capacity).clamp(0, count);
+      for (var offset = 0; offset < labels.length; offset += itemsPerPage) {
+        final pageLabels = labels.skip(offset).take(itemsPerPage).toList();
         document.addPage(pw.Page(
           pageFormat: format,
           margin: const pw.EdgeInsets.all(margin),
           build: (_) => pw.Column(children: [
-            for (var index = offset; index < end; index += columns) ...[
-              if (index != offset) pw.SizedBox(height: gap),
+            for (final (index, label) in pageLabels.indexed) ...[
+              if (index != 0) pw.SizedBox(height: gap),
               pw.Row(children: [
-                for (var col = index;
-                    col < end && col < index + columns;
-                    col++) ...[
-                  if (col != index) pw.SizedBox(width: gap),
+                for (var copy = 0; copy < stickersPerItem; copy++) ...[
+                  if (copy != 0) pw.SizedBox(width: gap),
                   _pdfSticker(
                     width: width,
                     height: height,
@@ -276,12 +271,12 @@ class _StudioScreenState extends State<StudioScreen> {
                     roundCorners: roundCorners,
                     background: background,
                     accent: accent,
-                    url: labels[col % labels.length].url,
+                    url: label.url,
                     lines: [
                       text(caption, 7),
                       if (showName)
-                        text(labels[col % labels.length].name, 9, bold: true),
-                      if (showTag) text(labels[col % labels.length].slug, 6),
+                        text(label.name, 9, bold: true),
+                      if (showTag) text(label.slug, 6),
                     ],
                   ),
                 ],
@@ -497,35 +492,17 @@ class _StudioScreenState extends State<StudioScreen> {
                         tilePadding: EdgeInsets.zero,
                         title: const Text('Print settings'),
                         children: [
-                          Row(children: [
-                            Expanded(
-                                child: DropdownButtonFormField<bool>(
-                              initialValue: _letter,
-                              decoration: const InputDecoration(labelText: 'Paper'),
-                              items: const [
-                                DropdownMenuItem(value: false, child: Text('A4')),
-                                DropdownMenuItem(value: true, child: Text('Letter'))
-                              ],
-                              onChanged: (value) {
-                                if (value != null) _update(() => _letter = value);
-                              },
-                            )),
-                            const SizedBox(width: 12),
-                            Expanded(
-                                child: DropdownButtonFormField<int>(
-                              initialValue: _grid,
-                              decoration: const InputDecoration(labelText: 'Sheet grid'),
-                              items: [
-                                for (var index = 0; index < _grids.length; index++)
-                                  DropdownMenuItem(
-                                      value: index,
-                                      child: Text('${_grids[index].$1} × ${_grids[index].$2}')),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) _update(() => _grid = value);
-                              },
-                            )),
-                          ]),
+                          DropdownButtonFormField<bool>(
+                            initialValue: _letter,
+                            decoration: const InputDecoration(labelText: 'Paper'),
+                            items: const [
+                              DropdownMenuItem(value: false, child: Text('A4')),
+                              DropdownMenuItem(value: true, child: Text('Letter')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _update(() => _letter = value);
+                            },
+                          ),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Cut guides'),
