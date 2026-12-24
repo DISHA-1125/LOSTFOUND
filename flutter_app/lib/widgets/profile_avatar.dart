@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/silent_ping_models.dart';
 
-class ProfileAvatarIcon extends StatelessWidget {
-  const ProfileAvatarIcon(this.avatar, {super.key, this.radius = 18});
+class ProfileAvatarImage extends StatelessWidget {
+  const ProfileAvatarImage(this.avatar, {super.key, this.radius = 18});
 
   final ProfileAvatar avatar;
   final double radius;

@@ -213,7 +213,7 @@ class _MobileShellState extends State<_MobileShell> {
         children: [
           for (final avatar in ProfileAvatar.values)
             ListTile(
-              leading: ProfileAvatarIcon(avatar),
+              leading: ProfileAvatarImage(avatar),
               title: Text(l10n.tr('avatar_${avatar.name}')),
               selected: avatar == widget.store.profileAvatar,
               trailing: avatar == widget.store.profileAvatar ? const Icon(Icons.check) : null,
@@ -252,7 +252,7 @@ class _MobileShellState extends State<_MobileShell> {
             const SizedBox(height: 8),
             if (widget.store.username case final name?)
               ListTile(
-                leading: ProfileAvatarIcon(widget.store.profileAvatar),
+                leading: ProfileAvatarImage(widget.store.profileAvatar),
                 title: Text(l10n.tr('profile')),
                 subtitle: Text(name),
                 trailing: const Icon(Icons.edit_outlined),
@@ -367,7 +367,7 @@ class _MobileShellState extends State<_MobileShell> {
           if (_tab == 0 && widget.store.username != null)
             IconButton(
               tooltip: l10n.tr('choose_avatar'),
-              icon: ProfileAvatarIcon(widget.store.profileAvatar, radius: 13),
+              icon: ProfileAvatarImage(widget.store.profileAvatar, radius: 13),
               onPressed: () => _chooseAvatar(l10n),
             ),
           if (!widget.store.isOnline)

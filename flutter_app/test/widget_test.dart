@@ -4,14 +4,53 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:silent_ping/i18n/app_localizations.dart';
 import 'package:silent_ping/main.dart';
 import 'package:silent_ping/models/silent_ping_models.dart';
 import 'package:silent_ping/state/silent_ping_store.dart';
 import 'package:silent_ping/widgets/handoff_chat.dart';
+import 'package:silent_ping/widgets/profile_avatar.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('private chat pairs each name with its illustrated avatar',
+      (tester) async {
+    Widget chat({required bool closed}) => MaterialApp(
+          home: Scaffold(
+            body: HandoffChat(
+              messages: const [],
+              senderRole: 'OWNER',
+              l10n: AppLocalizations(AppLocale.en),
+              closed: closed,
+              onSend: (_) async {},
+              myName: 'Alex',
+              myAvatar: ProfileAvatar.flower,
+              peerName: 'Mira',
+              peerAvatar: ProfileAvatar.moon,
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(chat(closed: false));
+    await tester.pumpAndSettle();
+    for (final (name, avatar) in [
+      ('Alex', ProfileAvatar.flower),
+      ('Mira', ProfileAvatar.moon),
+    ]) {
+      final participant = find.ancestor(of: find.text(name), matching: find.byType(Row)).first;
+      final picture = find.descendant(of: participant, matching: find.byType(ProfileAvatarImage));
+      expect(tester.widget<ProfileAvatarImage>(picture).avatar, avatar);
+      expect(find.descendant(of: picture, matching: find.byType(Image)), findsOneWidget);
+    }
+
+    await tester.pumpWidget(chat(closed: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileAvatarImage), findsNothing);
+    expect(find.text('Alex'), findsNothing);
+    expect(find.text('Mira'), findsNothing);
+  });
 
   group('SilentPingStore PRD state machines', () {
     test('parses slugs from full URLs and raw codes', () {
