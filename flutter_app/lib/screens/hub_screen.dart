@@ -115,7 +115,7 @@ class _HubScreenState extends State<HubScreen> {
                               child: OutlinedButton(
                                 onPressed: () =>
                                     widget.store.updateHubStatus(ping.id, st),
-                                child: Text(st,
+                                child: Text(widget.l10n.tr(st == 'HELD' ? 'held_at_hub' : 'hub_abandoned'),
                                     style: const TextStyle(fontSize: 9)),
                               ),
                             ),

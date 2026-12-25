@@ -290,8 +290,8 @@ class _StudioScreenState extends State<StudioScreen> {
           name: 'plush-stickers', onLayout: (_) async => bytes);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not export the sticker sheet. Try again.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.l10n.tr('sticker_export_error')),
         ));
       }
     } finally {
@@ -383,6 +383,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final selected = items.where((item) => item.id == _itemId).firstOrNull;
     final preview = selected ?? items.firstOrNull;
     final colors = _colors;
+    final l10n = widget.l10n;
     final presetIndex = _presets.indexWhere((preset) =>
         colors.background == preset.background && colors.accent == preset.accent);
 
@@ -396,7 +397,7 @@ class _StudioScreenState extends State<StudioScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: preview == null
-                ? const Text('Add an item in My Items to make a QR sticker.')
+                ? Text(l10n.tr('sticker_empty'))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -404,9 +405,9 @@ class _StudioScreenState extends State<StudioScreen> {
                         key: ValueKey(selected?.id),
                         initialValue: selected?.id ?? '',
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Items to print'),
+                        decoration: InputDecoration(labelText: l10n.tr('sticker_items_to_print')),
                         items: [
-                          const DropdownMenuItem(value: '', child: Text('All items')),
+                          DropdownMenuItem(value: '', child: Text(l10n.tr('sticker_all_items'))),
                           for (final item in items)
                             DropdownMenuItem(
                                 value: item.id,
@@ -433,21 +434,31 @@ class _StudioScreenState extends State<StudioScreen> {
                         key: const PageStorageKey<String>('sticker-customize'),
                         leading: const Icon(Icons.tune),
                         tilePadding: EdgeInsets.zero,
-                        title: const Text('Customize'),
+                        title: Text(l10n.tr('sticker_customize')),
                         children: [
                           DropdownButtonFormField<int>(
                             key: ValueKey(presetIndex),
                             initialValue: presetIndex,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Color palette'),
+                            decoration: InputDecoration(labelText: l10n.tr('sticker_palette')),
                             items: [
                               for (var index = 0; index < _presets.length; index++)
                                 DropdownMenuItem(
                                   value: index,
-                                  child: Text(_presets[index].name),
+                                  child: Text(l10n.tr(switch (_presets[index].name) {
+                                    'App colors' => 'sticker_app_colors',
+                                    'Deep teal' => 'sticker_deep_teal',
+                                    'Mist' => 'sticker_mist',
+                                    'Night glass' => 'sticker_night_glass',
+                                    'Sepia' => 'sticker_sepia',
+                                    'Peach & plum' => 'sticker_peach_plum',
+                                    'Ink' => 'sticker_ink',
+                                    final name => name,
+                                  })),
                                 ),
                               if (presetIndex == -1)
-                                const DropdownMenuItem(value: -1, enabled: false, child: Text('Saved colors')),
+                                DropdownMenuItem(value: -1, enabled: false,
+                                    child: Text(l10n.tr('sticker_saved_colors'))),
                             ],
                             onChanged: (value) {
                               if (value == null || value == -1) return;
@@ -462,12 +473,16 @@ class _StudioScreenState extends State<StudioScreen> {
                           DropdownButtonFormField<_StickerFont>(
                             initialValue: _font,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Font'),
+                            decoration: InputDecoration(labelText: l10n.tr('sticker_font')),
                             items: [
                               for (final font in _StickerFont.values)
                                 DropdownMenuItem(
                                   value: font,
-                                  child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                                  child: Text(l10n.tr(switch (font) {
+                                    _StickerFont.standard => 'sticker_sans',
+                                    _StickerFont.serif => 'sticker_serif',
+                                    _StickerFont.mono => 'sticker_mono',
+                                  }), style: TextStyle(fontFamily: font.family)),
                                 ),
                             ],
                             onChanged: (value) {
@@ -481,7 +496,7 @@ class _StudioScreenState extends State<StudioScreen> {
                             maxLength: 48,
                             onChanged: (_) => _update(() {}),
                             decoration: InputDecoration(
-                              labelText: 'Sticker text',
+                              labelText: l10n.tr('sticker_text'),
                               hintText: widget.l10n.tr('scan_if_found'),
                             ),
                           ),
@@ -490,14 +505,14 @@ class _StudioScreenState extends State<StudioScreen> {
                       ExpansionTile(
                         key: const PageStorageKey<String>('sticker-print-settings'),
                         tilePadding: EdgeInsets.zero,
-                        title: const Text('Print settings'),
+                        title: Text(l10n.tr('sticker_print_settings')),
                         children: [
                           DropdownButtonFormField<bool>(
                             initialValue: _letter,
-                            decoration: const InputDecoration(labelText: 'Paper'),
-                            items: const [
-                              DropdownMenuItem(value: false, child: Text('A4')),
-                              DropdownMenuItem(value: true, child: Text('Letter')),
+                            decoration: InputDecoration(labelText: l10n.tr('sticker_paper')),
+                            items: [
+                              const DropdownMenuItem(value: false, child: Text('A4')),
+                              DropdownMenuItem(value: true, child: Text(l10n.tr('sticker_letter'))),
                             ],
                             onChanged: (value) {
                               if (value != null) _update(() => _letter = value);
@@ -505,7 +520,7 @@ class _StudioScreenState extends State<StudioScreen> {
                           ),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Cut guides'),
+                            title: Text(l10n.tr('sticker_cut_guides')),
                             value: _cutGuides,
                             onChanged: (value) => _update(() => _cutGuides = value),
                           ),

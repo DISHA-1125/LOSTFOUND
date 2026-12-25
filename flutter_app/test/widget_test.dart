@@ -128,6 +128,14 @@ void main() {
     await tester.tap(find.text('తెలుగు'));
     await tester.pumpAndSettle();
     expect(find.text('వస్తువుల ట్యాగ్‌లు'), findsOneWidget);
+    final l10n = AppLocalizations(AppLocale.te);
+    await tester.tap(find.text(l10n.tr('nav_studio')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.tr('sticker_customize')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.tr('sticker_palette')), findsOneWidget);
+    expect(find.text(l10n.tr('sticker_font')), findsOneWidget);
+    expect(find.text('Color palette'), findsNothing);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('silent_ping_language'), 'te');
   });
