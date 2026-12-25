@@ -162,7 +162,11 @@ export default {
       if (response.status >= 400) console.warn('Workspace request rejected', request.method, url.pathname, response.status);
       return response;
     }
-    if (url.pathname === '/owner/sign-in') return signInPage();
+    if (url.pathname === '/owner/sign-in') {
+      return session
+        ? new Response(null, { status: 303, headers: { ...headers, Location: '/' } })
+        : signInPage();
+    }
     const appEntry = ['/', '/scan'].includes(url.pathname);
     if (appEntry && !session) {
       return Response.redirect(new URL('/owner/sign-in', url), 303);

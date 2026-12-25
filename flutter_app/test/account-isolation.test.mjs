@@ -40,6 +40,9 @@ try {
   const reopened = await request('/', {headers: {cookie: cookie(a)}});
   assert.equal(reopened.status, 200);
   assert.equal(reopened.headers.get('set-cookie'), null);
+  const oldSignInPage = await request('/owner/sign-in', {headers: {cookie: cookie(a)}});
+  assert.equal(oldSignInPage.status, 303);
+  assert.equal(oldSignInPage.headers.get('location'), '/');
   const expires = Date.now() + 60_000;
   const oldMac = createHmac('sha256', env.SILENT_PING_OWNER_KEY).update(`owner:${expires}`).digest('base64url');
   const renewed = await request('/', {headers: {cookie: `__Host-silentping=${expires}.${oldMac}`}});
