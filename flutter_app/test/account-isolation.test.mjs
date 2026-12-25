@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 const source = (await readFile(new URL('../worker.mjs', import.meta.url), 'utf8'))
@@ -8,6 +9,7 @@ const {default: worker, Workspace} = await import(
   'data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 export const env = {SILENT_PING_OWNER_KEY: 'local-test-legacy-key-123456'};
+env.ASSETS = {fetch: async () => new Response('Plush')};
 const instances = new Map();
 env.WORKSPACE = {getByName(name) {
   if (!instances.has(name)) {
@@ -34,6 +36,15 @@ try {
   const a = await auth('/owner/register', 'Alice 🌿', password);
   const b = await auth('/owner/register', 'தமிழ்!', password);
   assert.equal(a.status, 303);
+  assert.match(a.headers.get('set-cookie'), /Max-Age=31536000/);
+  const reopened = await request('/', {headers: {cookie: cookie(a)}});
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.headers.get('set-cookie'), null);
+  const expires = Date.now() + 60_000;
+  const oldMac = createHmac('sha256', env.SILENT_PING_OWNER_KEY).update(`owner:${expires}`).digest('base64url');
+  const renewed = await request('/', {headers: {cookie: `__Host-silentping=${expires}.${oldMac}`}});
+  assert.equal(renewed.status, 200);
+  assert.match(renewed.headers.get('set-cookie'), /__Host-silentping=primary\..*; Max-Age=31536000/);
   assert.equal(b.status, 303);
   assert.equal((await auth('/owner/register', '  ＡＬＩＣＥ 🌿 ', password)).status, 409);
   assert.equal((await auth('/owner/login', 'alice 🌿', 'incorrect')).status, 401);

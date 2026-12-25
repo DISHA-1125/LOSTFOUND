@@ -8,7 +8,9 @@ const accountPrefix = /^(a[0-9a-f]{16})_[a-z2-9]{6}$/;
 const normalizeUsername = value => value.normalize('NFKC').trim().toLowerCase();
 const validUsername = value => value.length > 0 && value.length <= 64 && !/\p{Cc}/u.test(value);
 const keyPattern = /^cpid-[a-z0-9]{16}$/;
-const sessionLifetime = 8 * 60 * 60;
+const daySeconds = 24 * 60 * 60;
+const sessionLifetime = 365 * daySeconds;
+const sessionRefreshWindow = 335 * daySeconds * 1000;
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (error, status) => Response.json({ error }, { status, headers });
 const derivePassword = promisify(scrypt);
@@ -23,16 +25,25 @@ function same(left, right) {
     timingSafeEqual(Buffer.from(left), Buffer.from(right));
 }
 
-function ownerAccount(request, key) {
+function ownerSession(request, key) {
   if (!key) return null;
   const cookie = /(?:^|;\s*)__Host-silentping=([^;]+)/.exec(request.headers.get('cookie') ?? '')?.[1];
   const parts = cookie?.split('.') ?? [];
   const [account, expires, mac] = parts.length === 2 ? ['primary', ...parts] : parts;
   if (!/^\d+$/.test(expires ?? '') || Number(expires) <= Date.now()) return null;
-  if (parts.length === 2 && same(mac, sign(key, `owner:${expires}`))) return 'primary';
+  if (parts.length === 2 && same(mac, sign(key, `owner:${expires}`))) {
+    return { account: 'primary', expires: Number(expires) };
+  }
   if ((account === 'primary' || /^a[0-9a-f]{16}$/.test(account ?? '')) &&
-      same(mac, sign(key, `account:${account}:${expires}`))) return account;
+      same(mac, sign(key, `account:${account}:${expires}`))) return { account, expires: Number(expires) };
   return null;
+}
+
+const ownerAccount = (request, key) => ownerSession(request, key)?.account ?? null;
+
+function ownerCookie(account, key) {
+  const expires = Date.now() + sessionLifetime * 1000;
+  return `__Host-silentping=${account}.${expires}.${sign(key, `account:${account}:${expires}`)}; Max-Age=${sessionLifetime}; Path=/; Secure; HttpOnly; SameSite=Strict`;
 }
 
 async function passwordHash(password, salt) {
@@ -71,7 +82,8 @@ ${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, hea
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const account = ownerAccount(request, env.SILENT_PING_OWNER_KEY);
+    const session = ownerSession(request, env.SILENT_PING_OWNER_KEY);
+    const account = session?.account;
     if (url.pathname === '/owner/logout') {
       if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return json('Invalid origin', 403);
       const inApp = request.headers.get('accept') === 'application/json';
@@ -151,10 +163,19 @@ export default {
       return response;
     }
     if (url.pathname === '/owner/sign-in') return signInPage();
-    if (['/', '/scan'].includes(url.pathname) && !account) {
+    const appEntry = ['/', '/scan'].includes(url.pathname);
+    if (appEntry && !session) {
       return Response.redirect(new URL('/owner/sign-in', url), 303);
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    if (appEntry && request.method === 'GET' && response.ok && session &&
+        session.expires - Date.now() <= sessionRefreshWindow) {
+      const renewed = new Response(response.body, response);
+      renewed.headers.set('Cache-Control', 'no-store');
+      renewed.headers.set('Set-Cookie', ownerCookie(session.account, env.SILENT_PING_OWNER_KEY));
+      return renewed;
+    }
+    return response;
   },
 };
 
@@ -264,9 +285,8 @@ export class Workspace extends DurableObject {
     }
     if (!account) return signInPage('Check your username and password and try again.', 401);
     if (!registering) this.sql.exec('DELETE FROM failed_logins WHERE client = ?', client);
-    const expires = now + sessionLifetime * 1000;
     return new Response(null, { status: 303, headers: { ...headers, Location: '/',
-      'Set-Cookie': `__Host-silentping=${account}.${expires}.${sign(key, `account:${account}:${expires}`)}; Max-Age=${sessionLifetime}; Path=/; Secure; HttpOnly; SameSite=Strict` } });
+      'Set-Cookie': ownerCookie(account, key) } });
   }
 
   async fetch(request) {
