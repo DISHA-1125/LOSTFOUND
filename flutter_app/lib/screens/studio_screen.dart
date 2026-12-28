@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../i18n/app_localizations.dart';
+import '../platform/sticker_export.dart';
 import '../models/silent_ping_models.dart';
 import '../state/silent_ping_store.dart';
 import '../theme/app_palette.dart';
@@ -286,8 +286,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ));
       }
       final bytes = await document.save();
-      await Printing.layoutPdf(
-          name: 'plush-stickers', onLayout: (_) async => bytes);
+      await exportStickerPdf(bytes);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
