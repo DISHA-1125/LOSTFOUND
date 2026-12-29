@@ -59,6 +59,11 @@ function signInPage(message = '', status = 200, mode = 'login') {
   return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Plush</title>
 <style>
+  @font-face {
+    font-family:"Noto Serif";
+    src:url("/assets/assets/fonts/NotoSerif.ttf") format("truetype");
+    font-style:normal; font-weight:100 900; font-display:swap;
+  }
   :root {
     font:16px system-ui; color-scheme:light;
     --ink:#352336; --muted:#604d60; --card:#fff7eeeb; --field:#fffaf5;
@@ -70,21 +75,24 @@ function signInPage(message = '', status = 200, mode = 'login') {
     min-height:100vh; min-height:100svh; margin:0; padding:1.25rem;
     position:relative; isolation:isolate; color:var(--ink); background:var(--base);
   }
-  .wash {position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none}
+  .wash {
+    position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none;
+    background:linear-gradient(135deg,#f8eadcbd,#f5e0db94 48%,#f3ced6bc),
+      url("/assets/assets/images/rose-ribbons.jpg") center/cover no-repeat, var(--base);
+  }
   .wash::before {
-    content:""; position:absolute; inset:-30%;
+    content:""; position:absolute; inset:-30%; opacity:.22;
     background:
       radial-gradient(ellipse at 23% 26%,var(--a),transparent 48%),
       radial-gradient(ellipse at 70% 76%,var(--b),transparent 51%),
-      radial-gradient(ellipse at 87% 24%,var(--c),transparent 46%),
-      var(--base);
+      radial-gradient(ellipse at 87% 24%,var(--c),transparent 46%);
   }
   main {
     box-sizing:border-box; width:min(100%,25rem); padding:clamp(1.25rem,5vw,2rem);
     border-radius:1.5rem; border:1px solid var(--line); background:var(--card);
     box-shadow:0 20px 60px #24162948; backdrop-filter:blur(14px);
   }
-  h1 {margin:0; font:italic 500 2.75rem/1.05 Georgia,serif}
+  h1 {margin:0; font:500 2.75rem/1.05 "Noto Serif",Georgia,serif}
   .sign-in-card {
     position:relative; padding:0; border:0; border-radius:0;
     background:none; box-shadow:none; backdrop-filter:none;
@@ -159,6 +167,10 @@ function signInPage(message = '', status = 200, mode = 'login') {
       color-scheme:dark; --ink:#fff1eb; --muted:#e5ccd9; --card:#271f32ed;
       --field:#33273a; --line:#95788f; --accent:#ffc6a5; --button-ink:#34213a;
       --error:#ffc0ca; --base:#2a203e; --a:#ae6c4e; --b:#95456e; --c:#355e73;
+    }
+    .wash {
+      background:linear-gradient(135deg,#221b21b2,#351e2750 48%,#2a1d26ae),
+        url("/assets/assets/images/rose-ribbons.jpg") center/cover no-repeat, var(--base);
     }
   }
   @media(prefers-reduced-motion:no-preference) {
@@ -263,7 +275,7 @@ ${accountPage ? '' : `<script nonce="${nonce}">
     toggle.textContent = 'Show';
     toggle.setAttribute('aria-label', 'Show password');
   });
-</script>`}</body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'` } });
+</script>`}</body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'` } });
 }
 
 export default {

@@ -15,15 +15,23 @@
     #plush-startup {display:none}
     .plush-sign-in #plush-startup {
       position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center;
-      background:radial-gradient(ellipse at 32% 25%,#9d5871,#492b51 55%,#30203b);
+      background:linear-gradient(135deg,#f8eadcbd,#f5e0db94 48%,#f3ced6bc),
+        url("/assets/assets/images/rose-ribbons.jpg") center/cover no-repeat,#d6a9ad;
     }
     .plush-sign-in #plush-startup.is-ready {opacity:0; pointer-events:none}
     #plush-startup-pin {
       display:grid; place-items:center; width:2.75rem; height:2.75rem;
       border-radius:50% 50% 0 50%; background:linear-gradient(135deg,#fff0d7,#e995a3);
       transform:rotate(45deg); color:#693c54;
+      box-shadow:0 8px 24px #3420334d;
     }
     #plush-startup-pin span {transform:rotate(-45deg); font:1.5rem/1 system-ui}
+    @media(prefers-color-scheme:dark) {
+      .plush-sign-in #plush-startup {
+        background:linear-gradient(135deg,#221b21b2,#351e2750 48%,#2a1d26ae),
+          url("/assets/assets/images/rose-ribbons.jpg") center/cover no-repeat,#30203b;
+      }
+    }
     @media(prefers-reduced-motion:no-preference) {
       #plush-startup {transition:opacity 320ms ease}
       #plush-startup-pin {animation:plush-pin-pulse 760ms ease-in-out infinite alternate}
