@@ -58,15 +58,68 @@ function signInPage(message = '', status = 200, mode = 'login') {
   return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Plush</title>
 <style>
-  :root{font:16px system-ui;color:#29242b;background:#f5eadb;color-scheme:light dark}
-  body{box-sizing:border-box;display:grid;place-items:center;min-height:100svh;margin:0;padding:1.25rem;background:linear-gradient(135deg,#dff4eb,#f5eadb,#efd5e4)}
-  main{box-sizing:border-box;width:min(100%,25rem);background:#fff8ec;border:1px solid #aa8d7b;padding:1.5rem;border-radius:1.25rem}
-  h1{margin:0} p{margin:.5rem 0 1.25rem} label{display:block;margin-top:1rem}
-  input,button{box-sizing:border-box;width:100%;min-height:48px;padding:.65rem .8rem;margin-top:.4rem;font:inherit;border:1px solid #aa8d7b;border-radius:.65rem}
-  button{margin-top:1.25rem;background:#15595c;color:white;border:0;font-weight:600;cursor:pointer}
-  :focus-visible{outline:3px solid #704561;outline-offset:3px} [role=alert]{margin:1rem 0 0;color:#872c35}
-  @media(prefers-color-scheme:dark){:root{color:#fff4e8;background:#23282f}body{background:linear-gradient(135deg,#163d40,#23282f,#4e263f)}main{background:#23282f}button{background:#9be2d6;color:#113631}:focus-visible{outline-color:#9be2d6}[role=alert]{color:#ffc3c6}}
+  :root {
+    font:16px system-ui; color-scheme:light;
+    --ink:#352336; --muted:#604d60; --card:#fff7eeeb; --field:#fffaf5;
+    --line:#a58b9e; --accent:#61365e; --button-ink:#fff7ee; --error:#922838;
+    --base:#492b51; --a:#f8bc77; --b:#d8708d; --c:#547e8a;
+  }
+  body {
+    box-sizing:border-box; display:grid; place-items:center;
+    min-height:100vh; min-height:100svh; margin:0; padding:1.25rem;
+    position:relative; isolation:isolate; color:var(--ink); background:var(--base);
+  }
+  .wash {position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none}
+  .wash::before {
+    content:""; position:absolute; inset:-30%;
+    background:
+      radial-gradient(ellipse at 23% 26%,var(--a),transparent 48%),
+      radial-gradient(ellipse at 70% 76%,var(--b),transparent 51%),
+      radial-gradient(ellipse at 87% 24%,var(--c),transparent 46%),
+      var(--base);
+  }
+  main {
+    box-sizing:border-box; width:min(100%,25rem); padding:clamp(1.25rem,5vw,2rem);
+    border-radius:1.5rem; border:1px solid var(--line); background:var(--card);
+    box-shadow:0 20px 60px #24162948; backdrop-filter:blur(14px);
+  }
+  h1 {margin:0; font:italic 500 2.75rem/1.05 Georgia,serif}
+  p {margin:.6rem 0 1.15rem; color:var(--muted)}
+  main > p:last-child {margin-bottom:0}
+  label {display:block; margin-top:1rem; font-weight:600}
+  input,button {
+    box-sizing:border-box; width:100%; min-height:48px; margin-top:.4rem;
+    padding:.65rem .8rem; font:inherit; border:1px solid var(--line); border-radius:.75rem;
+  }
+  input {color:var(--ink); background:var(--field); font-weight:400}
+  button {margin-top:1.25rem; background:var(--accent); color:var(--button-ink); border:0; font-weight:700; cursor:pointer}
+  a {color:var(--accent); text-underline-offset:.2em}
+  small {display:block; margin-top:.4rem; color:var(--muted)}
+  :focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+  [role=alert] {margin:1rem 0 0; color:var(--error)}
+  @media(prefers-color-scheme:dark) {
+    :root {
+      color-scheme:dark; --ink:#fff1eb; --muted:#e5ccd9; --card:#271f32ed;
+      --field:#33273a; --line:#95788f; --accent:#ffc6a5; --button-ink:#34213a;
+      --error:#ffc0ca; --base:#2a203e; --a:#ae6c4e; --b:#95456e; --c:#355e73;
+    }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .login .wash::before {animation:drift 14s ease-in-out infinite alternate}
+    .login main {animation:arrive 540ms cubic-bezier(.2,.8,.2,1) both}
+    .login main:focus-within {animation:none}
+  }
+  @keyframes drift {
+    from {transform:translate3d(-6%,-4%,0) rotate(-8deg)}
+    to {transform:translate3d(8%,5%,0) rotate(12deg) scale(1.12)}
+  }
+  @keyframes arrive {
+    from {opacity:0; transform:translateY(15px) scale(.98)}
+    to {opacity:1; transform:none}
+  }
 </style>
+<body class="${mode === 'login' && !message ? 'login' : ''}">
+<div class="wash" aria-hidden="true"></div>
 <main><h1>Plush</h1>${accountPage ? `<p>Manage your sign-in on this device.</p>
 <form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
 <p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
@@ -76,7 +129,7 @@ function signInPage(message = '', status = 200, mode = 'login') {
   ${registering ? '<small id="password-length">Use at least 9 characters.</small>' : ''}
   <button>${registering ? 'Create account' : 'Sign in'}</button>
 </form><p><a href="/owner/${registering ? 'sign-in' : 'register'}">${registering ? 'Already have an account? Sign in' : 'Create an account'}</a></p>`}
-${message ? `<p role="alert">${message}</p>` : ''}</main></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
+${message ? `<p role="alert">${message}</p>` : ''}</main></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
 }
 
 export default {
