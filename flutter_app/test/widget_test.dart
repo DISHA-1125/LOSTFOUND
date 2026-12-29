@@ -101,6 +101,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Plush'), findsOneWidget);
     expect(find.text('Item tags'), findsOneWidget);
+    expect(find.text('Quick actions'), findsNothing);
+    final l10n = AppLocalizations(AppLocale.en);
+    final destinations = tester.widgetList<NavigationDestination>(
+      find.byType(NavigationDestination),
+    );
+    expect(destinations.map((tab) => tab.tooltip), [
+      l10n.tr('home_pickup_description'),
+      l10n.tr('home_items_description'),
+      l10n.tr('home_stickers_description'),
+      l10n.tr('home_scan_description'),
+    ]);
   });
 
   test('finder item JSON does not require owner-only escrow state', () {

@@ -170,7 +170,6 @@ class _MobileShellState extends State<_MobileShell> {
   static const _scanTab = 3;
   static const _activityTab = 4;
   late int _tab = widget.initialTab;
-  bool _addItemOnOpen = false;
   bool _signingOut = false;
 
   @override
@@ -181,12 +180,11 @@ class _MobileShellState extends State<_MobileShell> {
     });
   }
 
-  void _selectTab(int index, {bool addItem = false}) {
+  void _selectTab(int index) {
     if (index == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _tab = index;
-      _addItemOnOpen = addItem;
     });
   }
 
@@ -315,8 +313,6 @@ class _MobileShellState extends State<_MobileShell> {
       HomeScreen(
         store: widget.store,
         l10n: l10n,
-        onNavigateTab: _selectTab,
-        onAddItem: () => _selectTab(1, addItem: true),
         onOpenSlug: _openSlug,
         onOpenLostFeed: widget.store.isOwnerWorkspace
             ? () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
@@ -327,7 +323,6 @@ class _MobileShellState extends State<_MobileShell> {
         store: widget.store,
         l10n: l10n,
         onOpenSlug: _openSlug,
-        addItemOnOpen: _addItemOnOpen,
       ),
       StudioScreen(store: widget.store, l10n: l10n),
       ScannerScreen(store: widget.store, l10n: l10n, onOpenSlug: _openSlug),
@@ -437,20 +432,24 @@ class _MobileShellState extends State<_MobileShell> {
                     icon: const Icon(Icons.home_outlined),
                     selectedIcon: const Icon(Icons.home_rounded),
                     label: l10n.tr('nav_home'),
+                    tooltip: l10n.tr('home_pickup_description'),
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.inventory_2_outlined),
                     selectedIcon: const Icon(Icons.inventory_2),
                     label: l10n.tr('nav_items'),
+                    tooltip: l10n.tr('home_items_description'),
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.print_outlined),
                     selectedIcon: const Icon(Icons.print),
                     label: l10n.tr('nav_studio'),
+                    tooltip: l10n.tr('home_stickers_description'),
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.qr_code_scanner),
                     label: l10n.tr('nav_scan'),
+                    tooltip: l10n.tr('home_scan_description'),
                   ),
                 ],
               ),
