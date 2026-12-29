@@ -438,7 +438,7 @@ class _MobileShellState extends State<_MobileShell> {
                 backgroundColor: Colors.transparent,
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
-                indicatorColor: scheme.secondaryContainer,
+                indicatorColor: scheme.primaryContainer,
                 selectedIndex: _tab == _activityTab ? 0 : _tab,
                 onDestinationSelected: _selectTab,
                 destinations: [

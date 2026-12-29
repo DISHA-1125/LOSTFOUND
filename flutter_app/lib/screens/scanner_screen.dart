@@ -113,6 +113,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
@@ -120,25 +122,20 @@ class _ScannerScreenState extends State<ScannerScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              widget.l10n.tr('nav_scan'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            GestureDetector(
-              onTap: () => setState(() => _showStyle = !_showStyle),
-              child: GlassCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                borderRadius: 12,
-                child: Row(
-                  children: [
-                    const Icon(Icons.tune, size: 15),
-                    const SizedBox(width: 5),
-                    Text(widget.l10n.tr('scanner_style'),
-                        style: const TextStyle(fontSize: 12)),
-                  ],
-                ),
+            Expanded(
+              child: Text(
+                widget.l10n.tr('nav_scan'),
+                style: theme.textTheme.headlineSmall,
               ),
+            ),
+            const SizedBox(width: 8),
+            FilterChip(
+              avatar: const Icon(Icons.tune, size: 16),
+              label: Text(widget.l10n.tr('scanner_style')),
+              selected: _showStyle,
+              showCheckmark: false,
+              selectedColor: scheme.primaryContainer,
+              onSelected: (selected) => setState(() => _showStyle = selected),
             ),
           ],
         ),
@@ -166,9 +163,22 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       child: MobileScanner(
                         controller: _controller,
                         onDetect: _onDetect,
-                        errorBuilder: (context, error, child) => Center(
-                          child: Text(widget.l10n.tr('camera_unavailable'),
-                              textAlign: TextAlign.center),
+                        errorBuilder: (context, error, child) => ColoredBox(
+                          color: scheme.surface,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.qr_code_2, size: 34, color: scheme.primary),
+                                  const SizedBox(height: 10),
+                                  Text(widget.l10n.tr('camera_unavailable'),
+                                      textAlign: TextAlign.center),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -218,10 +228,10 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    AppPalette.scannerDefaultTeal,
-                    AppPalette.pine600,
-                    AppPalette.copper500,
-                    AppPalette.muted,
+                    AppPalette.scannerDefaultRose,
+                    AppPalette.plum,
+                    AppPalette.peach,
+                    AppPalette.deepSlate,
                   ]
                       .map(
                         (c) => GestureDetector(

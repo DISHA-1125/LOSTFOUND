@@ -29,9 +29,9 @@ class HomeScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final rose = dark ? const Color(0xFFF1ACBA) : const Color(0xFF843D55);
-    final panel = dark ? const Color(0xFF30242E) : const Color(0xFFFFF4EA);
-    final feature = dark ? const Color(0xFF623B50) : const Color(0xFFF3D6DC);
+    final rose = scheme.primary;
+    final panel = scheme.surface;
+    final feature = scheme.primaryContainer;
     final line = dark ? const Color(0xFF765561) : const Color(0xFFCE9CA7);
     final hasItems = store.activeItems.isNotEmpty;
     return ListView(

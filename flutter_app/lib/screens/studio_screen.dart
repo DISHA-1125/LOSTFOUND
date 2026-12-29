@@ -45,8 +45,8 @@ class _StudioScreenState extends State<StudioScreen> {
   }
   static const _appColors = (
     name: 'App colors',
-    background: AppPalette.surface,
-    accent: AppPalette.lightAccent,
+    background: AppPalette.ivoryPanel,
+    accent: AppPalette.roseInk,
   );
   static const _presets = [
     _appColors,
@@ -113,7 +113,7 @@ class _StudioScreenState extends State<StudioScreen> {
       background: background,
       accent: accent,
       ink: background == _appColors.background && accent == _appColors.accent
-          ? AppPalette.deepSlate
+          ? AppPalette.roseInk
           : background.computeLuminance() > 0.179
               ? Colors.black
               : Colors.white,
@@ -152,6 +152,11 @@ class _StudioScreenState extends State<StudioScreen> {
       if (design['useAppColors'] != true && !oldDefault) {
         _backgroundColor = _parseColor(background ?? '') ?? _appColors.background;
         _accentColor = _parseColor(accent ?? '') ?? _appColors.accent;
+        if (_backgroundColor == AppPalette.surface &&
+            _accentColor == AppPalette.lightAccent) {
+          _backgroundColor = _appColors.background;
+          _accentColor = _appColors.accent;
+        }
       }
     } catch (_) {
       // The editor can start with its default design if local storage is unavailable.
@@ -378,6 +383,8 @@ class _StudioScreenState extends State<StudioScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Center(child: CircularProgressIndicator());
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final items = widget.store.activeItems.toList();
     final selected = items.where((item) => item.id == _itemId).firstOrNull;
     final preview = selected ?? items.firstOrNull;
@@ -393,6 +400,12 @@ class _StudioScreenState extends State<StudioScreen> {
       children: [
         Card(
           margin: EdgeInsets.zero,
+          color: scheme.surface.withValues(alpha: .96),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: scheme.outline.withValues(alpha: .7)),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: preview == null
@@ -432,6 +445,8 @@ class _StudioScreenState extends State<StudioScreen> {
                       ExpansionTile(
                         key: const PageStorageKey<String>('sticker-customize'),
                         leading: const Icon(Icons.tune),
+                        iconColor: scheme.primary,
+                        collapsedIconColor: scheme.primary,
                         tilePadding: EdgeInsets.zero,
                         title: Text(l10n.tr('sticker_customize')),
                         children: [
@@ -504,6 +519,9 @@ class _StudioScreenState extends State<StudioScreen> {
                       ExpansionTile(
                         key: const PageStorageKey<String>('sticker-print-settings'),
                         tilePadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.print_outlined),
+                        iconColor: scheme.primary,
+                        collapsedIconColor: scheme.primary,
                         title: Text(l10n.tr('sticker_print_settings')),
                         children: [
                           DropdownButtonFormField<bool>(

@@ -19,6 +19,12 @@ class AppPalette {
   static const Color mint400 = seafoam;
   static const Color subtleInk = Color(0xFF405B65);
   static const Color muted = Color(0xFF4F6870);
+  static const Color ivoryPanel = Color(0xFFFFF4EA);
+  static const Color plumPanel = Color(0xFF30242E);
+  static const Color roseInk = Color(0xFF843D55);
+  static const Color roseLight = Color(0xFFF1ACBA);
+  static const Color rosePanel = Color(0xFFF3D6DC);
+  static const Color plumAccentPanel = Color(0xFF623B50);
 
   // Copper and amber
   static const Color backdropEnd = Color(0xFFEAD9C8);
@@ -30,7 +36,7 @@ class AppPalette {
   static const Color cream50 = Color(0xFFFFF1E5);
 
   // Scanner glass defaults
-  static const Color scannerDefaultTeal = Color(0xFF479C98);
+  static const Color scannerDefaultRose = Color(0xFFA86378);
   static const double scannerDefaultOpacity = 0.15;
   static const double scannerDefaultBlur = 14.0;
   static const double scannerDefaultRadius = 23.0;
@@ -46,10 +52,10 @@ class AppPalette {
   static ThemeData _theme(bool dark) {
     final scheme = dark
         ? const ColorScheme.dark(
-            primary: nightAccent,
-            onPrimary: Color(0xFF113631),
-            primaryContainer: Color(0xFF25494C),
-            onPrimaryContainer: Color(0xFFD0F7EE),
+            primary: roseLight,
+            onPrimary: Color(0xFF462439),
+            primaryContainer: plumAccentPanel,
+            onPrimaryContainer: Color(0xFFFFE5EB),
             secondary: peach,
             onSecondary: Color(0xFF3D261B),
             secondaryContainer: Color(0xFF543729),
@@ -58,15 +64,15 @@ class AppPalette {
             onTertiary: Color(0xFF45253A),
             tertiaryContainer: Color(0xFF513649),
             onTertiaryContainer: Color(0xFFF9DCEF),
-            surface: nightSurface,
+            surface: plumPanel,
             onSurface: Color(0xFFFFF4E8),
             onSurfaceVariant: Color(0xFFE3CFC2),
-            outline: Color(0xFFA99288),
+            outline: Color(0xFFA48291),
           )
         : const ColorScheme.light(
-            primary: lightAccent,
-            primaryContainer: Color(0xFFCFEBE4),
-            onPrimaryContainer: Color(0xFF153F3B),
+            primary: roseInk,
+            primaryContainer: rosePanel,
+            onPrimaryContainer: Color(0xFF53273A),
             secondary: Color(0xFF8A492B),
             secondaryContainer: Color(0xFFF8D7BD),
             onSecondaryContainer: Color(0xFF63301B),
@@ -74,10 +80,10 @@ class AppPalette {
             onTertiary: Colors.white,
             tertiaryContainer: Color(0xFFF0D9E7),
             onTertiaryContainer: Color(0xFF4D2D44),
-            surface: surface,
+            surface: ivoryPanel,
             onSurface: Color(0xFF29242B),
             onSurfaceVariant: Color(0xFF59474B),
-            outline: outline,
+            outline: Color(0xFF9E6E7D),
           );
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),

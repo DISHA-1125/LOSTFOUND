@@ -207,33 +207,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              widget.l10n.tr('my_items'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
+            Expanded(
+              child: Text(
+                widget.l10n.tr('my_items'),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
-            GestureDetector(
-              onTap: _showAddModal,
-              child: GlassCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                borderRadius: 14,
-                tintColor: AppPalette.mint400,
-                tintOpacity: 0.3,
-                child: Row(
-                  children: [
-                    Icon(Icons.add, size: 16, color: scheme.onSurface),
-                    const SizedBox(width: 4),
-                    Text(
-                      widget.l10n.tr('add'),
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: _showAddModal,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(widget.l10n.tr('add')),
+              style: FilledButton.styleFrom(
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.onPrimaryContainer,
               ),
             ),
           ],
@@ -256,8 +243,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: GlassCard(
                   padding: const EdgeInsets.all(10),
                   borderRadius: 18,
-                  tintOpacity: isSel ? 0.2 : 0.08,
-                  borderOpacity: isSel ? 0.65 : 0.2,
+                  tintColor: isSel ? scheme.primaryContainer : scheme.surface,
+                  tintOpacity: isSel ? .9 : .76,
+                  borderColor: isSel ? scheme.primary : scheme.outline,
+                  borderOpacity: isSel ? .86 : .48,
                   child: Row(
                     children: [
                       if (_showHandedOver)
@@ -369,7 +358,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           borderRadius: 14,
                           tintColor: selected.status == ItemStatus.safe
                               ? AppPalette.copper500
-                              : AppPalette.mint400,
+                              : scheme.primaryContainer,
                           tintOpacity: 0.42,
                           borderColor: selected.status == ItemStatus.safe
                               ? AppPalette.warning(context)

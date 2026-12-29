@@ -281,7 +281,7 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   // Customizable scanner glassmorphism (rgba(64, 176, 172, 0.22), blur 40, radius 23)
-  Color scannerTint = AppPalette.scannerDefaultTeal;
+  Color scannerTint = AppPalette.scannerDefaultRose;
   double scannerOpacity = AppPalette.scannerDefaultOpacity;
   double scannerBlur = AppPalette.scannerDefaultBlur;
   double scannerRadius = AppPalette.scannerDefaultRadius;
@@ -770,7 +770,7 @@ class SilentPingStore extends ChangeNotifier {
   }
 
   void resetScannerStyle() {
-    scannerTint = AppPalette.scannerDefaultTeal;
+    scannerTint = AppPalette.scannerDefaultRose;
     scannerOpacity = AppPalette.scannerDefaultOpacity;
     scannerBlur = AppPalette.scannerDefaultBlur;
     scannerRadius = AppPalette.scannerDefaultRadius;
