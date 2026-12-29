@@ -84,6 +84,31 @@ function signInPage(message = '', status = 200, mode = 'login') {
     box-shadow:0 20px 60px #24162948; backdrop-filter:blur(14px);
   }
   h1 {margin:0; font:italic 500 2.75rem/1.05 Georgia,serif}
+  .sign-in-card {padding:0; overflow:hidden}
+  .card-banner {
+    position:relative; isolation:isolate; overflow:hidden;
+    display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    min-height:6.75rem; padding:.75rem clamp(1.25rem,5vw,2rem);
+    color:#fff1dd; background:linear-gradient(120deg,#33203c,#6c3958 60%,#984e67);
+  }
+  .card-banner::before {
+    content:""; position:absolute; inset:-50% -12%; z-index:-1;
+    background:radial-gradient(ellipse at 78% 51%,#f6ab8399,transparent 42%);
+  }
+  .brand-seal {
+    display:grid; place-items:center; flex:none; width:4.25rem; height:4.25rem;
+    border:1px solid #ffedd477; border-radius:50%; background:#3b233754;
+    box-shadow:0 0 0 .36rem #ffe6d21f;
+  }
+  .brand-pin {
+    display:grid; place-items:center; width:1.9rem; height:1.9rem;
+    border-radius:50% 50% 0 50%; transform:translateY(-.12rem) rotate(45deg);
+    color:#693c54; background:linear-gradient(135deg,#fff0d7,#e995a3);
+  }
+  .brand-pin span {transform:rotate(-45deg); font-size:1.1rem; line-height:1}
+  .card-body {padding:clamp(1.25rem,5vw,2rem)}
+  .card-body > p:first-child {margin-top:0}
+  .card-body > p:last-child {margin-bottom:0}
   p {margin:.6rem 0 1.15rem; color:var(--muted)}
   main > p:last-child {margin-bottom:0}
   label {display:block; margin-top:1rem; font-weight:600}
@@ -106,8 +131,15 @@ function signInPage(message = '', status = 200, mode = 'login') {
   }
   @media(prefers-reduced-motion:no-preference) {
     .login .wash::before {animation:drift 14s ease-in-out infinite alternate}
-    .login main {animation:arrive 540ms cubic-bezier(.2,.8,.2,1) both}
-    .login main:focus-within {animation:none}
+    .login main {animation:arrive 520ms cubic-bezier(.2,.8,.2,1) both}
+    .login .card-banner::before {animation:banner-glow 1.1s ease-out both}
+    .login .brand-seal {animation:seal-in 540ms 110ms cubic-bezier(.18,.85,.28,1.2) both}
+    .login .card-body {animation:arrive 450ms 120ms cubic-bezier(.2,.8,.2,1) both}
+    .login main:focus-within,
+    .login main:focus-within .card-body {animation:none}
+    .sign-in-card button {transition:transform 160ms ease,box-shadow 160ms ease}
+    .sign-in-card button:hover {transform:translateY(-2px); box-shadow:0 5px 14px #2b17293d}
+    .sign-in-card button:active {transform:translateY(0)}
   }
   @keyframes drift {
     from {transform:translate3d(-6%,-4%,0) rotate(-8deg)}
@@ -117,10 +149,23 @@ function signInPage(message = '', status = 200, mode = 'login') {
     from {opacity:0; transform:translateY(15px) scale(.98)}
     to {opacity:1; transform:none}
   }
+  @keyframes banner-glow {
+    from {transform:translateX(-20%); opacity:.2}
+    to {transform:none; opacity:1}
+  }
+  @keyframes seal-in {
+    from {opacity:0; transform:rotate(-24deg) scale(.72)}
+    to {opacity:1; transform:none}
+  }
 </style>
 <body class="${mode === 'login' && !message ? 'login' : ''}">
 <div class="wash" aria-hidden="true"></div>
-<main><h1>Plush</h1>${accountPage ? `<p>Manage your sign-in on this device.</p>
+<main class="${accountPage ? '' : 'sign-in-card'}">
+${accountPage ? '<h1>Plush</h1>' : `<header class="card-banner">
+  <h1>Plush</h1>
+  <div class="brand-seal" aria-hidden="true"><div class="brand-pin"><span>♥</span></div></div>
+</header><div class="card-body">`}
+${accountPage ? `<p>Manage your sign-in on this device.</p>
 <form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
 <p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
 <form method="post" action="/owner/${mode}">
@@ -129,7 +174,7 @@ function signInPage(message = '', status = 200, mode = 'login') {
   ${registering ? '<small id="password-length">Use at least 9 characters.</small>' : ''}
   <button>${registering ? 'Create account' : 'Sign in'}</button>
 </form><p><a href="/owner/${registering ? 'sign-in' : 'register'}">${registering ? 'Already have an account? Sign in' : 'Create an account'}</a></p>`}
-${message ? `<p role="alert">${message}</p>` : ''}</main></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
+${message ? `<p role="alert">${message}</p>` : ''}${accountPage ? '' : '</div>'}</main></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
 }
 
 export default {
