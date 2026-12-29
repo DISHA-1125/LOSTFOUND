@@ -29,95 +29,107 @@ class HomeScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final rose = scheme.primary;
-    final panel = scheme.surface;
-    final feature = scheme.primaryContainer;
     final line = dark ? const Color(0xFF765561) : const Color(0xFFCE9CA7);
     final hasItems = store.activeItems.isNotEmpty;
+    final actions = [
+      (
+        title: hasItems ? 'my_items' : 'home_add_item',
+        description: 'home_items_description',
+        icon: hasItems ? Icons.inventory_2_outlined : Icons.add_rounded,
+        onTap: hasItems ? () => onNavigateTab(1) : onAddItem,
+      ),
+      (
+        title: 'home_make_sticker',
+        description: 'home_stickers_description',
+        icon: Icons.print_outlined,
+        onTap: () => onNavigateTab(2),
+      ),
+      (
+        title: 'nav_scan',
+        description: 'home_scan_description',
+        icon: Icons.qr_code_scanner_rounded,
+        onTap: () => onNavigateTab(3),
+      ),
+      if (onOpenLostFeed case final open?)
+        (
+          title: 'lost_feed',
+          description: 'lost_feed_hint',
+          icon: Icons.travel_explore_rounded,
+          onTap: open,
+        ),
+    ];
     return ListView(
       key: const PageStorageKey<String>('home-scroll'),
       primary: false,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         GlassCard(
-          padding: const EdgeInsets.fromLTRB(18, 19, 18, 16),
-          borderRadius: 26,
-          tintColor: panel,
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 12),
+          borderRadius: 22,
           tintOpacity: .95,
           borderColor: line,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                l10n.tr('home_get_started'),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(height: 15),
-            _HomeAction(
-              title: l10n.tr(hasItems ? 'my_items' : 'home_add_item'),
-              description: l10n.tr('home_items_description'),
-              icon: Icons.inventory_2_outlined,
-              accent: rose,
-              onTap: hasItems ? () => onNavigateTab(1) : onAddItem,
-              fill: feature,
-            ),
-            const SizedBox(height: 6),
-            for (final action in [
-              (
-                title: 'home_make_sticker',
-                description: 'home_stickers_description',
-                icon: Icons.print_outlined,
-                onTap: () => onNavigateTab(2),
-              ),
-              (
-                title: 'nav_scan',
-                description: 'home_scan_description',
-                icon: Icons.qr_code_scanner,
-                onTap: () => onNavigateTab(3),
-              ),
-              if (onOpenLostFeed case final open?)
-                (
-                  title: 'lost_feed',
-                  description: 'lost_feed_hint',
-                  icon: Icons.travel_explore,
-                  onTap: open,
-                ),
-            ]) ...[
-              _HomeAction(
-                title: l10n.tr(action.title),
-                description: l10n.tr(action.description),
-                icon: action.icon,
-                accent: rose,
-                onTap: action.onTap,
-              ),
-              Divider(height: 1, indent: 56, endIndent: 12, color: line.withValues(alpha: .55)),
-            ],
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            children: [
+              Row(
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 15, color: rose),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      l10n.tr('home_pickup_description'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      l10n.tr('home_get_started'),
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.tr('home_pickup_description'),
+                    icon: Icon(Icons.info_outline_rounded, color: scheme.primary),
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        content: Text(l10n.tr('home_pickup_description')),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
-          ]),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 8.0;
+                  final columns = constraints.maxWidth >= 248 &&
+                          MediaQuery.textScalerOf(context).scale(14) <= 21
+                      ? 2
+                      : 1;
+                  final width =
+                      ((constraints.maxWidth - gap * (columns - 1)) / columns)
+                          .floorToDouble();
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final (index, action) in actions.indexed)
+                        SizedBox(
+                          width: width,
+                          child: _HomeAction(
+                            title: l10n.tr(action.title),
+                            description: l10n.tr(action.description),
+                            icon: action.icon,
+                            onTap: action.onTap,
+                            featured: index == 0,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
         Text(l10n.tr('live_tags'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 10),
         if (store.activeItems.isEmpty) Text(l10n.tr('empty_tags')),
@@ -180,61 +192,53 @@ class _HomeAction extends StatelessWidget {
     required this.title,
     required this.description,
     required this.icon,
-    required this.accent,
     required this.onTap,
-    this.fill = Colors.transparent,
+    required this.featured,
   });
 
   final String title;
   final String description;
   final IconData icon;
-  final Color accent;
   final VoidCallback onTap;
-  final Color fill;
+  final bool featured;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: fill,
-      borderRadius: BorderRadius.circular(17),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: .11),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Icon(icon, size: 19, color: accent),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(color: scheme.outline.withValues(alpha: .45)),
+    );
+    return Tooltip(
+      message: description,
+      child: Material(
+        color: featured
+            ? scheme.primaryContainer
+            : Color.alphaBlend(scheme.primary.withValues(alpha: .05), scheme.surface),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(icon, size: 21, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: featured ? scheme.onPrimaryContainer : scheme.onSurface,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_right_rounded, size: 20, color: accent),
-            ],
+            ),
           ),
         ),
       ),
