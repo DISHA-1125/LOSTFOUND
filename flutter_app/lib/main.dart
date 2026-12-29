@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'i18n/app_localizations.dart';
 import 'models/silent_ping_models.dart';
+import 'platform/home_ready.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/finder_ping_screen.dart';
 import 'screens/home_screen.dart';
@@ -171,6 +172,14 @@ class _MobileShellState extends State<_MobileShell> {
   late int _tab = widget.initialTab;
   bool _addItemOnOpen = false;
   bool _signingOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) notifyHomeReady();
+    });
+  }
 
   void _selectTab(int index, {bool addItem = false}) {
     if (index == _tab) return;

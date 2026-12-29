@@ -230,6 +230,11 @@ ${accountPage ? '' : `<script nonce="${nonce}">
   const pin = document.getElementById('loading-pin');
   const status = document.getElementById('submit-status');
   const idleLabel = label.textContent;
+  const transitionKey = 'plush-sign-in-transition';
+  function clearTransition() {
+    try { sessionStorage.removeItem(transitionKey); } catch {}
+  }
+  clearTransition();
   toggle.hidden = false;
   toggle.addEventListener('click', () => {
     const showing = password.type === 'password';
@@ -246,8 +251,10 @@ ${accountPage ? '' : `<script nonce="${nonce}">
     pin.hidden = false;
     label.textContent = '${registering ? 'Creating account…' : 'Signing in…'}';
     status.textContent = label.textContent;
+    try { sessionStorage.setItem(transitionKey, String(Date.now())); } catch {}
   });
   window.addEventListener('pageshow', () => {
+    clearTransition();
     button.disabled = false;
     pin.hidden = true;
     label.textContent = idleLabel;

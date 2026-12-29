@@ -11,8 +11,63 @@
   <meta name="theme-color" content="#F9FDFD">
   <title>Plush</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    #plush-startup {display:none}
+    .plush-sign-in #plush-startup {
+      position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center;
+      background:radial-gradient(ellipse at 32% 25%,#9d5871,#492b51 55%,#30203b);
+    }
+    .plush-sign-in #plush-startup.is-ready {opacity:0; pointer-events:none}
+    #plush-startup-pin {
+      display:grid; place-items:center; width:2.75rem; height:2.75rem;
+      border-radius:50% 50% 0 50%; background:linear-gradient(135deg,#fff0d7,#e995a3);
+      transform:rotate(45deg); color:#693c54;
+    }
+    #plush-startup-pin span {transform:rotate(-45deg); font:1.5rem/1 system-ui}
+    @media(prefers-reduced-motion:no-preference) {
+      #plush-startup {transition:opacity 320ms ease}
+      #plush-startup-pin {animation:plush-pin-pulse 760ms ease-in-out infinite alternate}
+    }
+    @keyframes plush-pin-pulse {
+      from {transform:rotate(45deg) scale(.82)}
+      to {transform:translateY(-2px) rotate(45deg) scale(1.1)}
+    }
+  </style>
+  <script>
+    try {
+      const key = 'plush-sign-in-transition';
+      const submittedAt = Number(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if (location.pathname === '/' && submittedAt > Date.now() - 120000) {
+        document.documentElement.classList.add('plush-sign-in');
+      }
+    } catch {}
+  </script>
 </head>
 <body>
+  <div id="plush-startup" role="status" aria-label="Opening Plush">
+    <div id="plush-startup-pin" aria-hidden="true"><span>♥</span></div>
+  </div>
+  <script>
+    const startup = document.getElementById('plush-startup');
+    if (document.documentElement.classList.contains('plush-sign-in')) {
+      function revealPlushHome() {
+        clearTimeout(startupTimeout);
+        window.removeEventListener('plush-home-ready', revealPlushHome);
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          startup.remove();
+        } else {
+          startup.classList.add('is-ready');
+          startup.addEventListener('transitionend', () => startup.remove(), {once:true});
+          setTimeout(() => startup.remove(), 380);
+        }
+      }
+      const startupTimeout = setTimeout(revealPlushHome, 12000);
+      window.addEventListener('plush-home-ready', revealPlushHome);
+    } else {
+      startup.remove();
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
