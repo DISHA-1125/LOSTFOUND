@@ -84,19 +84,30 @@ function signInPage(message = '', status = 200, mode = 'login') {
     box-shadow:0 20px 60px #24162948; backdrop-filter:blur(14px);
   }
   h1 {margin:0; font:italic 500 2.75rem/1.05 Georgia,serif}
-  .sign-in-card {padding:0; overflow:hidden}
+  .sign-in-card {
+    position:relative; padding:0; border:0; border-radius:0;
+    background:none; box-shadow:none; backdrop-filter:none;
+    filter:drop-shadow(0 18px 32px #24162955);
+  }
   .card-banner {
     position:relative; isolation:isolate; overflow:hidden;
-    display:flex; align-items:center; justify-content:space-between; gap:1rem;
-    min-height:6.75rem; padding:.75rem clamp(1.25rem,5vw,2rem);
+    display:flex; align-items:center; gap:1rem;
+    min-height:6rem; padding:2rem clamp(1.25rem,6vw,2.25rem) 1rem;
+    clip-path:polygon(0 1.6rem,1.6rem 0,calc(100% - 1.6rem) 0,100% 1.6rem,100% 100%,0 100%);
     color:#fff1dd; background:linear-gradient(120deg,#33203c,#6c3958 60%,#984e67);
+  }
+  .tag-eyelet {
+    position:absolute; top:.65rem; left:50%; translate:-50% 0;
+    width:.62rem; height:.62rem; border-radius:50%;
+    box-shadow:0 0 0 3px #ffe0bfad,inset 0 2px 3px #241629;
+    background:#36243c;
   }
   .card-banner::before {
     content:""; position:absolute; inset:-50% -12%; z-index:-1;
-    background:radial-gradient(ellipse at 78% 51%,#f6ab8399,transparent 42%);
+    background:radial-gradient(ellipse at 18% 57%,#f6ab8377,transparent 52%);
   }
   .brand-seal {
-    display:grid; place-items:center; flex:none; width:4.25rem; height:4.25rem;
+    display:grid; place-items:center; flex:none; width:3.25rem; height:3.25rem;
     border:1px solid #ffedd477; border-radius:50%; background:#3b233754;
     box-shadow:0 0 0 .36rem #ffe6d21f;
   }
@@ -106,7 +117,11 @@ function signInPage(message = '', status = 200, mode = 'login') {
     color:#693c54; background:linear-gradient(135deg,#fff0d7,#e995a3);
   }
   .brand-pin span {transform:rotate(-45deg); font-size:1.1rem; line-height:1}
-  .card-body {padding:clamp(1.25rem,5vw,2rem)}
+  .card-body {
+    padding:clamp(1.25rem,5vw,2rem); border-radius:0 0 1.35rem 1.35rem;
+    border-top:1px dashed var(--line); background:var(--card);
+    backdrop-filter:blur(14px);
+  }
   .card-body > p:first-child {margin-top:0}
   .card-body > p:last-child {margin-bottom:0}
   p {margin:.6rem 0 1.15rem; color:var(--muted)}
@@ -134,9 +149,9 @@ function signInPage(message = '', status = 200, mode = 'login') {
     .login main {animation:arrive 520ms cubic-bezier(.2,.8,.2,1) both}
     .login .card-banner::before {animation:banner-glow 1.1s ease-out both}
     .login .brand-seal {animation:seal-in 540ms 110ms cubic-bezier(.18,.85,.28,1.2) both}
-    .login .card-body {animation:arrive 450ms 120ms cubic-bezier(.2,.8,.2,1) both}
+    .login .card-body > * {animation:arrive 450ms 120ms cubic-bezier(.2,.8,.2,1) both}
     .login main:focus-within,
-    .login main:focus-within .card-body {animation:none}
+    .login main:focus-within .card-body > * {animation:none}
     .sign-in-card button {transition:transform 160ms ease,box-shadow 160ms ease}
     .sign-in-card button:hover {transform:translateY(-2px); box-shadow:0 5px 14px #2b17293d}
     .sign-in-card button:active {transform:translateY(0)}
@@ -162,8 +177,9 @@ function signInPage(message = '', status = 200, mode = 'login') {
 <div class="wash" aria-hidden="true"></div>
 <main class="${accountPage ? '' : 'sign-in-card'}">
 ${accountPage ? '<h1>Plush</h1>' : `<header class="card-banner">
-  <h1>Plush</h1>
+  <div class="tag-eyelet" aria-hidden="true"></div>
   <div class="brand-seal" aria-hidden="true"><div class="brand-pin"><span>♥</span></div></div>
+  <h1>Plush</h1>
 </header><div class="card-body">`}
 ${accountPage ? `<p>Manage your sign-in on this device.</p>
 <form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
