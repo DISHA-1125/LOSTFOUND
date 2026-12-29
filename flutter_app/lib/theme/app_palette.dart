@@ -83,7 +83,7 @@ class AppPalette {
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: scheme.outline),
     );
-    return ThemeData(
+    final theme = ThemeData(
       colorScheme: scheme,
       scaffoldBackgroundColor: dark ? const Color(0xFF1C2026) : canvas,
       fontFamilyFallback: const [
@@ -109,11 +109,26 @@ class AppPalette {
       ),
       useMaterial3: true,
     );
+    final text = theme.textTheme;
+    TextStyle? serif(TextStyle? style) =>
+        style?.copyWith(fontFamily: 'Noto Serif', letterSpacing: 0);
+    return theme.copyWith(
+      textTheme: text.copyWith(
+        displayLarge: serif(text.displayLarge),
+        displayMedium: serif(text.displayMedium),
+        displaySmall: serif(text.displaySmall),
+        headlineLarge: serif(text.headlineLarge),
+        headlineMedium: serif(text.headlineMedium),
+        headlineSmall: serif(text.headlineSmall),
+        titleLarge: serif(text.titleLarge),
+        titleMedium: serif(text.titleMedium),
+      ),
+    );
   }
 }
 
-class FloralBackdrop extends StatelessWidget {
-  const FloralBackdrop({super.key, required this.child});
+class PlushBackdrop extends StatelessWidget {
+  const PlushBackdrop({super.key, required this.child});
 
   final Widget child;
 
@@ -124,7 +139,7 @@ class FloralBackdrop extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          'assets/images/sepia-florals.jpg',
+          'assets/images/rose-ribbons.jpg',
           fit: BoxFit.cover,
           excludeFromSemantics: true,
         ),
@@ -135,8 +150,8 @@ class FloralBackdrop extends StatelessWidget {
               end: Alignment.bottomRight,
               stops: const [0, 0.48, 1],
               colors: dark
-                  ? const [Color(0xE0163D40), Color(0x5C33232A), Color(0xB84E263F)]
-                  : const [Color(0xD1DFF4EB), Color(0xA8FFF4DB), Color(0xBDEFD5E4)],
+                  ? const [Color(0xB2221B21), Color(0x50351E27), Color(0xAE2A1D26)]
+                  : const [Color(0xBDF8EADC), Color(0x94F5E0DB), Color(0xBCF3CED6)],
             ),
           ),
         ),

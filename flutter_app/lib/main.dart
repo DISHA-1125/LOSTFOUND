@@ -396,7 +396,7 @@ class _MobileShellState extends State<_MobileShell> {
             ),
         ],
       ),
-      body: FloralBackdrop(
+      body: PlushBackdrop(
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

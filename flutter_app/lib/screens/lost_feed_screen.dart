@@ -39,7 +39,7 @@ class _LostFeedScreenState extends State<LostFeedScreen> {
           icon: const Icon(Icons.refresh),
         )],
       ),
-      body: FloralBackdrop(
+      body: PlushBackdrop(
         child: FutureBuilder<List<LostFeedItem>>(
           future: _items,
           builder: (context, snapshot) {
