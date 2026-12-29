@@ -149,7 +149,7 @@ class _HandoffChatState extends State<HandoffChat> {
                         ])
                           if (name != null)
                             Row(mainAxisSize: MainAxisSize.min, children: [
-                              ProfileAvatarImage(avatar ?? ProfileAvatar.person, radius: 11),
+                              ProfileAvatarImage(avatar ?? ProfileAvatar.person, radius: 15),
                               const SizedBox(width: 5),
                               Flexible(child: Text(name, style: theme.textTheme.bodyMedium)),
                             ]),

@@ -217,18 +217,9 @@ class _MobileShellState extends State<_MobileShell> {
   Future<void> _chooseAvatar(AppLocalizations l10n) async {
     final chosen = await showDialog<ProfileAvatar>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.tr('choose_avatar')),
-        children: [
-          for (final avatar in ProfileAvatar.values)
-            ListTile(
-              leading: ProfileAvatarImage(avatar),
-              title: Text(l10n.tr('avatar_${avatar.name}')),
-              selected: avatar == widget.store.profileAvatar,
-              trailing: avatar == widget.store.profileAvatar ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(dialogContext, avatar),
-            ),
-        ],
+      builder: (dialogContext) => _AvatarPicker(
+        l10n: l10n,
+        current: widget.store.profileAvatar,
       ),
     );
     if (!mounted || chosen == null) return;
@@ -261,7 +252,7 @@ class _MobileShellState extends State<_MobileShell> {
             const SizedBox(height: 8),
             if (widget.store.username case final name?)
               ListTile(
-                leading: ProfileAvatarImage(widget.store.profileAvatar),
+                leading: ProfileAvatarImage(widget.store.profileAvatar, radius: 23),
                 title: Text(l10n.tr('profile')),
                 subtitle: Text(name),
                 trailing: const Icon(Icons.edit_outlined),
@@ -376,7 +367,7 @@ class _MobileShellState extends State<_MobileShell> {
           if (_tab == 0 && widget.store.username != null)
             IconButton(
               tooltip: l10n.tr('choose_avatar'),
-              icon: ProfileAvatarImage(widget.store.profileAvatar, radius: 13),
+              icon: ProfileAvatarImage(widget.store.profileAvatar, radius: 17),
               onPressed: () => _chooseAvatar(l10n),
             ),
           if (!widget.store.isOnline)
@@ -464,6 +455,118 @@ class _MobileShellState extends State<_MobileShell> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarPicker extends StatelessWidget {
+  const _AvatarPicker({required this.l10n, required this.current});
+
+  final AppLocalizations l10n;
+  final ProfileAvatar current;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: SizedBox(
+        width: 376,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.tr('choose_avatar'),
+                        style: theme.textTheme.titleLarge),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 8.0;
+                  final columns = constraints.maxWidth >= 285 ? 3 : 2;
+                  final tileWidth =
+                      ((constraints.maxWidth - gap * (columns - 1)) / columns)
+                          .floorToDouble();
+                  final radius = tileWidth >= 92 ? 34.0 : 28.0;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final avatar in ProfileAvatar.values)
+                        SizedBox(
+                          width: tileWidth,
+                          child: Semantics(
+                            selected: avatar == current,
+                            button: true,
+                            child: Material(
+                              color: avatar == current
+                                  ? scheme.primaryContainer
+                                  : scheme.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: avatar == current
+                                      ? scheme.primary
+                                      : scheme.outline.withValues(alpha: .45),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => Navigator.pop(context, avatar),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    children: [
+                                      Stack(
+                                        children: [
+                                          ProfileAvatarImage(avatar, radius: radius),
+                                          if (avatar == current)
+                                            Positioned(
+                                              right: 0,
+                                              bottom: 0,
+                                              child: CircleAvatar(
+                                                radius: 10,
+                                                backgroundColor: scheme.primary,
+                                                child: Icon(Icons.check_rounded,
+                                                    size: 13, color: scheme.onPrimary),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        l10n.tr('avatar_${avatar.name}'),
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.labelLarge,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
         ),
       ),
