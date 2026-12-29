@@ -55,6 +55,7 @@ async function passwordHash(password, salt) {
 function signInPage(message = '', status = 200, mode = 'login') {
   const registering = mode === 'register';
   const accountPage = mode === 'account';
+  const nonce = randomBytes(18).toString('base64');
   return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Plush</title>
 <style>
@@ -133,6 +134,22 @@ function signInPage(message = '', status = 200, mode = 'login') {
   }
   input {color:var(--ink); background:var(--field); font-weight:400}
   button {margin-top:1.25rem; background:var(--accent); color:var(--button-ink); border:0; font-weight:700; cursor:pointer}
+  .password-row {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.45rem}
+  .password-toggle {
+    width:auto; margin-top:.4rem; color:var(--accent); background:var(--field);
+    border:1px solid var(--line); font-size:.875rem;
+  }
+  .sign-in-card input:focus {border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+  .submit-button {display:flex; align-items:center; justify-content:center; gap:.65rem}
+  .submit-button:disabled {cursor:progress}
+  .loading-pin {
+    width:.9rem; height:.9rem; display:inline-grid; place-items:center; flex:none;
+    border-radius:50% 50% 0 50%; transform:rotate(45deg);
+    background:var(--button-ink); color:var(--accent);
+  }
+  .loading-pin span {transform:rotate(-45deg); font-size:.63rem; line-height:1}
+  [hidden] {display:none!important}
+  .sr-only {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
   a {color:var(--accent); text-underline-offset:.2em}
   small {display:block; margin-top:.4rem; color:var(--muted)}
   :focus-visible {outline:3px solid var(--accent); outline-offset:3px}
@@ -153,8 +170,9 @@ function signInPage(message = '', status = 200, mode = 'login') {
     .login main:focus-within,
     .login main:focus-within .card-body > * {animation:none}
     .sign-in-card button {transition:transform 160ms ease,box-shadow 160ms ease}
-    .sign-in-card button:hover {transform:translateY(-2px); box-shadow:0 5px 14px #2b17293d}
-    .sign-in-card button:active {transform:translateY(0)}
+    .sign-in-card button:enabled:hover {transform:translateY(-2px); box-shadow:0 5px 14px #2b17293d}
+    .sign-in-card button:enabled:active {transform:translateY(0)}
+    .loading-pin {animation:pin-pulse 760ms ease-in-out infinite alternate}
   }
   @keyframes drift {
     from {transform:translate3d(-6%,-4%,0) rotate(-8deg)}
@@ -172,6 +190,10 @@ function signInPage(message = '', status = 200, mode = 'login') {
     from {opacity:0; transform:rotate(-24deg) scale(.72)}
     to {opacity:1; transform:none}
   }
+  @keyframes pin-pulse {
+    from {transform:rotate(45deg) scale(.82)}
+    to {transform:translateY(-2px) rotate(45deg) scale(1.1)}
+  }
 </style>
 <body class="${mode === 'login' && !message ? 'login' : ''}">
 <div class="wash" aria-hidden="true"></div>
@@ -184,13 +206,57 @@ ${accountPage ? '<h1>Plush</h1>' : `<header class="card-banner">
 ${accountPage ? `<p>Manage your sign-in on this device.</p>
 <form method="post" action="/owner/logout"><button>Sign out</button></form><p><a href="/">Back to app</a></p>` : `
 <p>${registering ? 'Create your private workspace.' : 'Sign in to manage your items and stickers.'}</p>
-<form method="post" action="/owner/${mode}">
+<form id="credentials" method="post" action="/owner/${mode}">
   <label>Username<input required type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="username" maxlength="64"></label>
-  <label>Password<input required type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" name="password" maxlength="128" ${registering ? 'minlength="9" aria-describedby="password-length"' : ''}></label>
+  <label for="password">Password</label>
+  <div class="password-row">
+    <input id="password" required type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" name="password" maxlength="128" ${registering ? 'minlength="9" aria-describedby="password-length"' : ''}>
+    <button class="password-toggle" id="password-toggle" type="button" aria-controls="password" aria-label="Show password" hidden>Show</button>
+  </div>
   ${registering ? '<small id="password-length">Use at least 9 characters.</small>' : ''}
-  <button>${registering ? 'Create account' : 'Sign in'}</button>
+  <button class="submit-button" id="submit-button" type="submit">
+    <span id="loading-pin" class="loading-pin" aria-hidden="true" hidden><span>♥</span></span>
+    <span id="submit-label">${registering ? 'Create account' : 'Sign in'}</span>
+  </button>
+  <span id="submit-status" class="sr-only" role="status"></span>
 </form><p><a href="/owner/${registering ? 'sign-in' : 'register'}">${registering ? 'Already have an account? Sign in' : 'Create an account'}</a></p>`}
-${message ? `<p role="alert">${message}</p>` : ''}${accountPage ? '' : '</div>'}</main></body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
+${message ? `<p role="alert">${message}</p>` : ''}${accountPage ? '' : '</div>'}</main>
+${accountPage ? '' : `<script nonce="${nonce}">
+  const form = document.getElementById('credentials');
+  const password = document.getElementById('password');
+  const toggle = document.getElementById('password-toggle');
+  const button = document.getElementById('submit-button');
+  const label = document.getElementById('submit-label');
+  const pin = document.getElementById('loading-pin');
+  const status = document.getElementById('submit-status');
+  const idleLabel = label.textContent;
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    const showing = password.type === 'password';
+    password.type = showing ? 'text' : 'password';
+    toggle.textContent = showing ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+  });
+  form.addEventListener('submit', event => {
+    if (button.disabled) {
+      event.preventDefault();
+      return;
+    }
+    button.disabled = true;
+    pin.hidden = false;
+    label.textContent = '${registering ? 'Creating account…' : 'Signing in…'}';
+    status.textContent = label.textContent;
+  });
+  window.addEventListener('pageshow', () => {
+    button.disabled = false;
+    pin.hidden = true;
+    label.textContent = idleLabel;
+    status.textContent = '';
+    password.type = 'password';
+    toggle.textContent = 'Show';
+    toggle.setAttribute('aria-label', 'Show password');
+  });
+</script>`}</body></html>`, { status, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'` } });
 }
 
 export default {
