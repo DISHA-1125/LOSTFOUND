@@ -57,7 +57,10 @@ export function createRecoveryApi(readState, saveState, locationLease = 25_000) 
     (item.status === 'safe' && state.pings.some(ping => ping.itemId === item.id &&
       ping.isResolved && ping.hubStatus !== 'ABANDONED'));
   const openReport = ping => !ping.isResolved && !ping.blocked;
-  const profileAvatars = new Set(['person', 'paw', 'eye', 'flower', 'moon', 'star']);
+  const profileAvatars = new Set([
+    'person', 'paw', 'eye', 'flower', 'moon', 'star',
+    'anika', 'miles', 'yuna', 'ravi', 'iris', 'eli',
+  ]);
   const reportDetails = {
     note: '', landmarkName: null, lat: null, lng: null, accuracyM: null,
     photoPath: null, proofPhoto: null, otp: '', expiresAt: null, failures: 0, lockedUntil: null,

@@ -1,7 +1,7 @@
 enum ItemStatus { safe, lost, foundPending }
 
 enum ProfileAvatar {
-  person, paw, eye, flower, moon, star;
+  person, paw, eye, flower, moon, star, anika, miles, yuna, ravi, iris, eli;
 
   static ProfileAvatar? parse(Object? name) =>
       values.where((avatar) => avatar.name == name).firstOrNull;
