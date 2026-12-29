@@ -26,7 +26,13 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final rose = dark ? const Color(0xFFF1ACBA) : const Color(0xFF843D55);
+    final panel = dark ? const Color(0xFF30242E) : const Color(0xFFFFF4EA);
+    final feature = dark ? const Color(0xFF623B50) : const Color(0xFFF3D6DC);
+    final line = dark ? const Color(0xFF765561) : const Color(0xFFCE9CA7);
     final hasItems = store.activeItems.isNotEmpty;
     return ListView(
       key: const PageStorageKey<String>('home-scroll'),
@@ -34,38 +40,44 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
       children: [
         GlassCard(
-          padding: const EdgeInsets.all(22),
-          borderRadius: 22,
+          padding: const EdgeInsets.fromLTRB(18, 19, 18, 16),
+          borderRadius: 26,
+          tintColor: panel,
+          tintOpacity: .95,
+          borderColor: line,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.tr('home_get_started'),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    )),
-            for (final action in [
-              (
-                title: hasItems ? 'my_items' : 'home_add_item',
-                description: 'home_items_description',
-                icon: Icons.inventory_2_outlined,
-                color: scheme.primaryContainer,
-                ink: scheme.onPrimaryContainer,
-                onTap: hasItems ? () => onNavigateTab(1) : onAddItem,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                l10n.tr('home_get_started'),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
+                ),
               ),
+            ),
+            const SizedBox(height: 15),
+            _HomeAction(
+              title: l10n.tr(hasItems ? 'my_items' : 'home_add_item'),
+              description: l10n.tr('home_items_description'),
+              icon: Icons.inventory_2_outlined,
+              accent: rose,
+              onTap: hasItems ? () => onNavigateTab(1) : onAddItem,
+              fill: feature,
+            ),
+            const SizedBox(height: 6),
+            for (final action in [
               (
                 title: 'home_make_sticker',
                 description: 'home_stickers_description',
                 icon: Icons.print_outlined,
-                color: scheme.tertiaryContainer,
-                ink: scheme.onTertiaryContainer,
                 onTap: () => onNavigateTab(2),
               ),
               (
                 title: 'nav_scan',
                 description: 'home_scan_description',
                 icon: Icons.qr_code_scanner,
-                color: scheme.secondaryContainer,
-                ink: scheme.onSecondaryContainer,
                 onTap: () => onNavigateTab(3),
               ),
               if (onOpenLostFeed case final open?)
@@ -73,31 +85,36 @@ class HomeScreen extends StatelessWidget {
                   title: 'lost_feed',
                   description: 'lost_feed_hint',
                   icon: Icons.travel_explore,
-                  color: scheme.surface,
-                  ink: scheme.onSurface,
                   onTap: open,
                 ),
             ]) ...[
-              const SizedBox(height: 10),
-              Material(
-                color: action.color,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: Icon(action.icon),
-                  title: Text(l10n.tr(action.title)),
-                  subtitle: Text(l10n.tr(action.description)),
-                  trailing: const Icon(Icons.chevron_right),
-                  iconColor: action.ink,
-                  textColor: action.ink,
-                  onTap: action.onTap,
-                ),
+              _HomeAction(
+                title: l10n.tr(action.title),
+                description: l10n.tr(action.description),
+                icon: action.icon,
+                accent: rose,
+                onTap: action.onTap,
               ),
+              Divider(height: 1, indent: 56, endIndent: 12, color: line.withValues(alpha: .55)),
             ],
-            const SizedBox(height: 12),
-            Text(l10n.tr('home_pickup_description'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 15, color: rose),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.tr('home_pickup_description'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ]),
         ),
         const SizedBox(height: 22),
@@ -154,6 +171,73 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _HomeAction extends StatelessWidget {
+  const _HomeAction({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+    this.fill = Colors.transparent,
+  });
+
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: fill,
+      borderRadius: BorderRadius.circular(17),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: .11),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Icon(icon, size: 19, color: accent),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, size: 20, color: accent),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
